@@ -8,6 +8,8 @@ import { NewCardDialog } from './components/NewCardDialog'
 import { CardEditor } from './components/CardEditor'
 import { Prompter } from './components/Prompter'
 import { SettingsDialog } from './components/SettingsDialog'
+import { AccountMenu, AuthScreen } from './components/Account'
+import { cloudEnabled, useCloud } from './cloud'
 import { CATEGORIES, STATUSES } from './templates'
 import { cardWords, formatDuration, stripHtml, useStore } from './store'
 import { Toasts } from './ui'
@@ -25,6 +27,10 @@ export default function App() {
   const [view, setView] = useState<'board' | 'calendar'>(() => (localStorage.getItem('nextscenar-view') === 'calendar' ? 'calendar' : 'board'))
   useEffect(() => localStorage.setItem('nextscenar-view', view), [view])
   const searchRef = useRef<HTMLInputElement>(null)
+  const cloudUser = useCloud((s) => s.user)
+  const cloudReady = useCloud((s) => s.ready)
+  // avec Firebase : écran de connexion tant qu'on n'est pas connecté et synchronisé
+  const gate = cloudEnabled && (!cloudUser || !cloudReady)
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -46,14 +52,14 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable=true]')
-      if (typing || openId || prompterId || newIn || settings) return
+      if (typing || gate || openId || prompterId || newIn || settings) return
       if (e.key === 'n' || e.key === 'N') (e.preventDefault(), setNewIn('idea'))
       if (e.key === 'c' || e.key === 'C') setView((v) => (v === 'board' ? 'calendar' : 'board'))
       if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) (e.preventDefault(), searchRef.current?.focus())
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openId, prompterId, newIn, settings])
+  }, [openId, prompterId, newIn, settings, gate])
 
   const toShoot = cards.filter((c) => c.status === 'ready')
   const inProgress = cards.filter((c) => ['idea', 'writing', 'ready'].includes(c.status))
@@ -81,6 +87,7 @@ export default function App() {
             <span className="kbd">/</span>
           </label>
           <div className="top-actions">
+            <AccountMenu />
             <button className="btn icon ghost" title="Réglages" onClick={() => setSettings(true)}>
               <Settings size={18} />
             </button>
@@ -191,6 +198,7 @@ export default function App() {
       <AnimatePresence>{openCard && <CardEditor key={openCard.id} card={openCard} onOpenSettings={() => setSettings(true)} />}</AnimatePresence>
       <AnimatePresence>{settings && <SettingsDialog onClose={() => setSettings(false)} />}</AnimatePresence>
       <AnimatePresence>{prompterCard && <Prompter card={prompterCard} />}</AnimatePresence>
+      <AnimatePresence>{gate && <AuthScreen />}</AnimatePresence>
       <Toasts />
     </>
   )

@@ -35,7 +35,17 @@ npm run dev
 
 La clé API TMDB (gratuite sur themoviedb.org) peut être fournie par défaut au build via `VITE_TMDB_KEY` : en local dans un fichier `.env.local` (ignoré par git), et pour GitHub Pages dans le secret du dépôt `TMDB_KEY` (Settings → Secrets and variables → Actions). Une clé saisie dans les réglages de l’appli prend le dessus.
 
-Les données sont enregistrées dans le `localStorage`. Le store (`src/store.ts`) est la seule couche de données : c’est là qu’on branchera Firebase.
+## Firebase (connexion Google + synchro)
+
+Sans configuration Firebase, l’appli fonctionne en local (`localStorage`). Avec, elle demande une connexion Google et synchronise les fiches dans Firestore (`users/{uid}/cards/{id}`, réglages dans `users/{uid}`), avec cache hors ligne.
+
+1. Créer un projet sur console.firebase.google.com (Google Analytics inutile).
+2. **Authentication** → Commencer → Méthode de connexion → **Google** → Activer.
+3. **Authentication → Paramètres → Domaines autorisés** : ajouter `slunox.github.io` (`localhost` y est déjà).
+4. **Firestore Database** → Créer une base (mode production, région `eur3` par ex.), puis onglet **Règles** : coller le contenu de `firestore.rules` et publier.
+5. **Paramètres du projet → Vos applications → Web (</>)** : enregistrer l’appli et copier la config dans `.env.local` (voir `.env.example`) et dans les secrets GitHub `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_APP_ID`.
+
+À la première connexion, les fiches déjà présentes dans le navigateur sont ajoutées au compte.
 
 ## Publication
 

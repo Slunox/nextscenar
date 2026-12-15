@@ -18,6 +18,7 @@
     "@tiptap/pm": "^3.35.2",
     "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
+    "firebase": "^13.5.1",
     "lucide-react": "^1.92.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",

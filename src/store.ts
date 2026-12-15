@@ -4,10 +4,7 @@ import type { Card, MediaInfo, Section, StatusId } from './types'
 import { getCategory } from './templates'
 
 /**
- * Stockage local (localStorage) pour l'instant.
- * Pour passer à Firebase plus tard : garder ces actions comme API publique
- * et remplacer le middleware `persist` par une synchro Firestore
- * (une collection `cards`, un document par fiche).
+ * Cache local (localStorage) ; avec Firebase configuré, src/sync.ts synchronise ce store avec Firestore.
  */
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
