@@ -6,7 +6,6 @@ import Placeholder from '@tiptap/extension-placeholder'
 import {
   Bold,
   ChevronDown,
-  GripHorizontal,
   ChevronUp,
   Plus,
   Eye,
@@ -25,15 +24,7 @@ import {
 } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { Section } from '../types'
-import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core'
 import { countWords, formatDuration, useStore } from '../store'
-
-/** Poignée de glisser fournie par la liste réordonnable */
-export interface DragHandle {
-  ref: (el: HTMLElement | null) => void
-  attributes: DraggableAttributes
-  listeners: DraggableSyntheticListeners
-}
 
 export function SectionBlock({
   cardId,
@@ -42,8 +33,6 @@ export function SectionBlock({
   total,
   onPickMedia,
   onMove,
-  handle,
-  animateLayout = true,
 }: {
   cardId: string
   section: Section
@@ -51,8 +40,6 @@ export function SectionBlock({
   total: number
   onPickMedia: () => void
   onMove: (dir: -1 | 1) => void
-  handle?: DragHandle
-  animateLayout?: boolean
 }) {
   const update = useStore((s) => s.updateSection)
   const remove = useStore((s) => s.removeSection)
@@ -116,24 +103,12 @@ export function SectionBlock({
       id={`sec-${section.id}`}
       data-section={section.id}
       className={`section${section.spoiler ? ' spoiler' : ''}`}
-      layout={animateLayout ? 'position' : false}
+      layout="position"
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 320, damping: 32 }}
     >
-      {handle && (
-        <button
-          type="button"
-          ref={handle.ref}
-          className="section-grip"
-          title="Glisser pour déplacer la section"
-          {...handle.attributes}
-          {...handle.listeners}
-        >
-          <GripHorizontal size={14} />
-        </button>
-      )}
       <div className="section-head">
         <span className="section-num">{String(index + 1).padStart(2, '0')}</span>
         <input
