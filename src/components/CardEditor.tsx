@@ -27,7 +27,7 @@ import { cardProgress, cardWords, countWords, formatDuration, stripHtml, uid, us
 import { formatDate, getDetails } from '../tmdb'
 import { Modal, Ring, burst, toast } from '../ui'
 import { normalizeTag, tagHue, useAllTags } from '../tags'
-import { SectionBlock } from './SectionBlock'
+import { SectionList } from './SectionList'
 import { MediaPicker } from './MediaPicker'
 
 type PickTarget = { kind: 'card' } | { kind: 'section'; id: string } | null
@@ -232,19 +232,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
 
           {/* ---------- Sections ---------- */}
           <div className="sections" ref={scroller}>
-            <AnimatePresence initial={false}>
-              {card.sections.map((s, i) => (
-                <SectionBlock
-                  key={s.id}
-                  cardId={card.id}
-                  section={s}
-                  index={i}
-                  total={card.sections.length}
-                  onPickMedia={() => setPick({ kind: 'section', id: s.id })}
-                  onMove={(d) => reorder(card.id, i, i + d)}
-                />
-              ))}
-            </AnimatePresence>
+            <SectionList card={card} onPickMedia={(id) => setPick({ kind: 'section', id })} />
             <button className="add-section" onClick={() => addSection(card.id)}>
               <Plus size={16} /> Ajouter une section
             </button>
