@@ -3,7 +3,7 @@ import { motion } from 'motion/react'
 import { Film, KeyRound, Search, Star } from 'lucide-react'
 import type { MediaInfo, MediaType } from '../types'
 import { getDetails, searchMedia, upcoming, type SearchResult } from '../tmdb'
-import { useStore } from '../store'
+import { effectiveTmdbKey, useStore } from '../store'
 
 type Tab = 'search' | 'movie' | 'tv'
 
@@ -16,7 +16,7 @@ export function MediaPicker({
   initialQuery?: string
   onOpenSettings?: () => void
 }) {
-  const hasKey = useStore((s) => !!s.settings.tmdbKey.trim())
+  const hasKey = useStore((s) => !!effectiveTmdbKey(s.settings))
   const [tab, setTab] = useState<Tab>('search')
   const [q, setQ] = useState(initialQuery)
   const [type, setType] = useState<MediaType | ''>('')

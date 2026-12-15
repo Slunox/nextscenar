@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Download, ExternalLink, KeyRound, Upload, X } from 'lucide-react'
-import { useStore } from '../store'
+import { DEFAULT_TMDB_KEY, useStore } from '../store'
 import { Modal, toast } from '../ui'
 import { searchMedia } from '../tmdb'
 import type { Card } from '../types'
@@ -14,7 +14,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
   const saveKey = async () => {
     update({ tmdbKey: key.trim() })
-    if (!key.trim()) return
+    if (!key.trim() && !DEFAULT_TMDB_KEY) return
     setTesting(true)
     try {
       await searchMedia('Dune')
@@ -64,7 +64,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <input
               className="input grow"
               type="password"
-              placeholder="Clé API v3 ou jeton de lecture v4"
+              placeholder={DEFAULT_TMDB_KEY ? 'Clé par défaut de l’app utilisée' : 'Clé API v3 ou jeton de lecture v4'}
               value={key}
               onChange={(e) => setKey(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && saveKey()}
@@ -78,7 +78,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">
               themoviedb.org <ExternalLink size={11} />
             </a>
-            . Elle reste stockée uniquement dans ce navigateur.
+            . Elle reste stockée uniquement dans ce navigateur.{DEFAULT_TMDB_KEY && ' Laisse vide pour utiliser la clé par défaut de l’app.'}
           </span>
         </div>
         <div className="row" style={{ gap: 12 }}>

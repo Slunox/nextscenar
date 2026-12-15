@@ -1,5 +1,5 @@
 import type { MediaInfo, MediaType } from './types'
-import { useStore } from './store'
+import { effectiveTmdbKey, useStore } from './store'
 
 const API = 'https://api.themoviedb.org/3'
 export const IMG = (path?: string | null, size = 'w500') => (path ? `https://image.tmdb.org/t/p/${size}${path}` : undefined)
@@ -17,8 +17,9 @@ export interface SearchResult {
 export class TmdbError extends Error {}
 
 async function call<T>(path: string, params: Record<string, string> = {}): Promise<T> {
-  const { tmdbKey, language } = useStore.getState().settings
-  const key = tmdbKey.trim()
+  const settings = useStore.getState().settings
+  const { language } = settings
+  const key = effectiveTmdbKey(settings)
   if (!key) throw new TmdbError('Ajoute ta clé TMDB dans les réglages ⚙️')
   const url = new URL(API + path)
   url.searchParams.set('language', language)

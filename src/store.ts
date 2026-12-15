@@ -241,3 +241,7 @@ export const cardProgress = (c: Card) => {
   const filled = c.sections.filter((s) => countWords(s.content) >= 5).length
   return filled / c.sections.length
 }
+
+/** Clé TMDB fournie au build (VITE_TMDB_KEY), utilisée si aucune clé perso n'est saisie */
+export const DEFAULT_TMDB_KEY = (import.meta.env.VITE_TMDB_KEY ?? '').trim()
+export const effectiveTmdbKey = (s: Settings) => s.tmdbKey.trim() || DEFAULT_TMDB_KEY

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { AnimatePresence } from 'motion/react'
-import { CalendarClock, Clapperboard, Clock, Plus, Search, Settings, Sparkles } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, Plus, Search, Settings, Sparkles } from 'lucide-react'
 import { Logo } from './components/Logo'
 import { Board } from './components/Board'
+import { CalendarView } from './components/CalendarView'
 import { NewCardDialog } from './components/NewCardDialog'
 import { CardEditor } from './components/CardEditor'
 import { Prompter } from './components/Prompter'
@@ -21,6 +22,8 @@ export default function App() {
   const [cat, setCat] = useState<string | null>(null)
   const [newIn, setNewIn] = useState<StatusId | null>(null)
   const [settings, setSettings] = useState(false)
+  const [view, setView] = useState<'board' | 'calendar'>(() => (localStorage.getItem('nextscenar-view') === 'calendar' ? 'calendar' : 'board'))
+  useEffect(() => localStorage.setItem('nextscenar-view', view), [view])
   const searchRef = useRef<HTMLInputElement>(null)
 
   const filtered = useMemo(() => {
@@ -45,6 +48,7 @@ export default function App() {
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable=true]')
       if (typing || openId || prompterId || newIn || settings) return
       if (e.key === 'n' || e.key === 'N') (e.preventDefault(), setNewIn('idea'))
+      if (e.key === 'c' || e.key === 'C') setView((v) => (v === 'board' ? 'calendar' : 'board'))
       if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) (e.preventDefault(), searchRef.current?.focus())
     }
     window.addEventListener('keydown', onKey)
@@ -83,6 +87,17 @@ export default function App() {
             {CATEGORIES.map((c) => (
               <button key={c.id} className={`chip${cat === c.id ? ' on' : ''}`} style={{ ['--c' as string]: c.color }} onClick={() => setCat(cat === c.id ? null : c.id)}>
                 {c.emoji} {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="view-switch">
+            {([
+              ['board', 'Kanban', Columns3],
+              ['calendar', 'Calendrier', CalendarDays],
+            ] as const).map(([id, label, Icon]) => (
+              <button key={id} className={view === id ? 'on' : ''} onClick={() => setView(id)} title={`${label} (C)`}>
+                {view === id && <motion.span layoutId="view-pill" className="pill-bg" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+                <Icon size={15} /> {label}
               </button>
             ))}
           </div>
@@ -155,7 +170,7 @@ export default function App() {
           </div>
         </div>
 
-        <Board cards={filtered} onAdd={(s) => setNewIn(s)} />
+        {view === 'board' ? <Board cards={filtered} onAdd={(s) => setNewIn(s)} /> : <CalendarView cards={filtered} />}
       </div>
 
       <AnimatePresence>

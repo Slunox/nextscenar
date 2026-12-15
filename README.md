@@ -8,6 +8,7 @@ Studio d’écriture pour vidéos ciné & séries : un kanban pour suivre ce qu�
 - **Templates par catégorie** : avis de série, avis de film, Top 5, prochaines sorties, mes visionnages, actu, format libre.
 - **Éditeur par sections** (gras, surlignage, listes, citations…), plan réordonnable, sections « spoiler », durée estimée à l’oral.
 - **TMDB** : recherche, films à venir, séries en cours. Affiche, synopsis, saisons, épisodes, casting, plateformes, bande-annonce… Tout reste modifiable.
+- **Calendrier** : les fiches datées par jour (titre + statut), glisser-déposer vers une autre date ou vers « Sans date ».
 - **Prompteur** : compte à rebours, défilement fluide, ligne de lecture, miroir (vitre de prompteur), plein écran, raccourcis clavier compatibles télécommande / pédale.
 - Checklist de tournage, date de tournage, tags, priorité, recherche plein texte, export Markdown et sauvegarde JSON.
 
@@ -16,6 +17,7 @@ Studio d’écriture pour vidéos ciné & séries : un kanban pour suivre ce qu�
 | Où | Touche | Action |
 | --- | --- | --- |
 | Tableau | `N` | Nouvelle fiche |
+| Tableau | `C` | Basculer Kanban / Calendrier |
 | Tableau | `/` ou `Ctrl+K` | Rechercher |
 | Fiche | `Échap` | Fermer |
 | Prompteur | `Espace` | Lecture / pause |
@@ -31,7 +33,7 @@ npm install
 npm run dev
 ```
 
-La clé API TMDB (gratuite sur themoviedb.org) se saisit dans les réglages de l’appli ; elle reste dans le navigateur.
+La clé API TMDB (gratuite sur themoviedb.org) peut être fournie par défaut au build via `VITE_TMDB_KEY` : en local dans un fichier `.env.local` (ignoré par git), et pour GitHub Pages dans le secret du dépôt `TMDB_KEY` (Settings → Secrets and variables → Actions). Une clé saisie dans les réglages de l’appli prend le dessus.
 
 Les données sont enregistrées dans le `localStorage`. Le store (`src/store.ts`) est la seule couche de données : c’est là qu’on branchera Firebase.
 
