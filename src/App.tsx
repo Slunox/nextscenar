@@ -33,7 +33,8 @@ export default function App() {
   const cloudUser = useCloud((s) => s.user)
   const cloudReady = useCloud((s) => s.ready)
   // avec Firebase : écran de connexion tant qu'on n'est pas connecté et synchronisé
-  const gate = cloudEnabled && (!cloudUser || !cloudReady)
+  const localMode = useCloud((s) => s.local)
+  const gate = cloudEnabled && !localMode && (!cloudUser || !cloudReady)
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()

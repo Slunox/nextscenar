@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useStore } from './store'
 
 /**
  * Point d'entrée Firebase, sans charger le SDK.
@@ -31,6 +32,8 @@ interface CloudState {
   status: SyncStatus
   /** premier instantané Firestore reçu */
   ready: boolean
+  /** mode sans compte : les fiches restent dans ce navigateur */
+  local: boolean
   error?: string
 }
 
@@ -47,12 +50,33 @@ const cachedProfile = (): CloudUser | undefined => {
 export const rememberProfile = (p: CloudUser) => localStorage.setItem(PROFILE_KEY, JSON.stringify(p))
 export const forgetProfile = () => localStorage.removeItem(PROFILE_KEY)
 
+const LOCAL_KEY = 'nextscenar-local'
 const initialUser = cloudEnabled ? cachedProfile() : null
 export const useCloud = create<CloudState>(() => ({
   user: initialUser,
   status: initialUser ? 'loading' : 'idle',
   ready: !cloudEnabled || !!initialUser,
+  local: cloudEnabled && !initialUser && localStorage.getItem(LOCAL_KEY) === '1',
 }))
+
+/** Utiliser l'appli sans compte : tout reste en local jusqu'à une éventuelle connexion */
+export function continueLocally() {
+  // des fiches d'un ancien compte traînent dans le cache : elles sont dans le cloud, on ne les mélange pas
+  if (localStorage.getItem('nextscenar-owner')) {
+    localStorage.removeItem('nextscenar-owner')
+    forgetProfile()
+    useStore.setState({ cards: [], openCardId: null, prompterCardId: null })
+  }
+  localStorage.setItem(LOCAL_KEY, '1')
+  useCloud.setState({ local: true, ready: true })
+}
+/** Appelé à la connexion : on quitte le mode local */
+export function leaveLocal() {
+  const was = useCloud.getState().local
+  localStorage.removeItem(LOCAL_KEY)
+  if (was) useCloud.setState({ local: false })
+  return was
+}
 
 type Sync = typeof import('./sync')
 let mod: Promise<Sync> | null = null

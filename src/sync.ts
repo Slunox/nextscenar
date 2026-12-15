@@ -31,7 +31,7 @@ import {
   writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore'
-import { firebaseConfig, forgetProfile, rememberProfile, useCloud } from './cloud'
+import { firebaseConfig, forgetProfile, leaveLocal, rememberProfile, useCloud } from './cloud'
 import { useStore, type Settings } from './store'
 import { toast } from './ui'
 import type { Card } from './types'
@@ -85,8 +85,10 @@ export function start() {
     }
     const profile = { uid: u.uid, name: u.displayName ?? u.email ?? 'Moi', email: u.email ?? '', photo: u.photoURL ?? undefined }
     rememberProfile(profile)
+    // venant du mode local, le studio est déjà ouvert : on ne repasse pas par l'écran de chargement
+    const fromLocal = leaveLocal()
     // déjà connecté sur ce navigateur : le studio reste ouvert avec le cache, la synchro se fait en fond
-    const cached = localStorage.getItem(OWNER_KEY) === u.uid
+    const cached = fromLocal || localStorage.getItem(OWNER_KEY) === u.uid
     setCloud({ user: profile, ready: cached, status: 'loading' })
     begin(u.uid)
     // Firestore injoignable (réseau, pare-feu, bloqueur) : on ouvre quand même le studio
@@ -171,8 +173,8 @@ function begin(uid: string) {
     applying = false
   } else if (!owner && local.length) {
     // fiches créées avant la connexion : on les envoie dans le compte
+    // (les réglages du compte, eux, l'emportent sur ceux du navigateur)
     local.forEach((c) => dirty.add(c.id))
-    settingsDirty = true
     toast(`☁️ ${local.length} fiche${local.length > 1 ? 's' : ''} locale${local.length > 1 ? 's' : ''} ajoutée${local.length > 1 ? 's' : ''} à ton compte`)
   }
   localStorage.setItem(OWNER_KEY, uid)

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { AlertTriangle, Check, Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Check, Cloud, CloudOff, HardDrive, LogOut, RefreshCw } from 'lucide-react'
 import { LogoMark } from './Logo'
-import { signIn, signOut, useCloud, type SyncStatus } from '../cloud'
+import { continueLocally, signIn, signOut, useCloud, type SyncStatus } from '../cloud'
 
 function GoogleIcon() {
   return (
@@ -58,8 +58,13 @@ export function AuthScreen() {
                 {busy ? <span className="spinner" /> : <GoogleIcon />}
                 Continuer avec Google
               </button>
+              <button className="btn ghost local-btn" onClick={continueLocally}>
+                <HardDrive size={16} /> Continuer sans compte
+              </button>
               {error && <p className="auth-error">{error}</p>}
-              <p className="auth-note">Tes fiches sont privées : seul ton compte peut les lire.</p>
+              <p className="auth-note">
+                Sans compte, tes fiches restent sur cet appareil. Tu pourras te connecter plus tard : tout sera synchronisé.
+              </p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -80,6 +85,7 @@ const STATUS: Record<SyncStatus, { label: string; Icon: typeof Cloud; tone: stri
 /** Avatar + état de synchro dans la barre du haut */
 export function AccountMenu() {
   const user = useCloud((s) => s.user)
+  const local = useCloud((s) => s.local)
   const status = useCloud((s) => s.status)
   const error = useCloud((s) => s.error)
   const [open, setOpen] = useState(false)
@@ -92,7 +98,7 @@ export function AccountMenu() {
     return () => window.removeEventListener('pointerdown', close)
   }, [open])
 
-  if (!user) return null
+  if (!user) return local ? <LocalMenu /> : null
   const s = STATUS[status]
   const initials = user.name
     .split(/\s+/)
@@ -132,6 +138,57 @@ export function AccountMenu() {
               }}
             >
               <LogOut size={14} /> Se déconnecter
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+/** Mode sans compte : pastille « Local » et proposition de connexion */
+function LocalMenu() {
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    window.addEventListener('pointerdown', close)
+    return () => window.removeEventListener('pointerdown', close)
+  }, [open])
+
+  return (
+    <div className="account" ref={ref}>
+      <button className="sync-pill local" onClick={() => setOpen((o) => !o)} title="Mode local : fiches enregistrées sur cet appareil">
+        <HardDrive size={13} />
+        <span>Local</span>
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            className="account-menu"
+            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+            transition={{ duration: 0.16 }}
+          >
+            <div className="account-who">
+              <strong>Mode local</strong>
+              <span className="muted local-text">Tes fiches sont enregistrées seulement dans ce navigateur. Connecte-toi pour les retrouver partout : elles seront ajoutées à ton compte.</span>
+            </div>
+            <button
+              className="btn google sm"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                await signIn()
+                setBusy(false)
+              }}
+            >
+              {busy ? <span className="spinner" /> : <GoogleIcon />}
+              Se connecter avec Google
             </button>
           </motion.div>
         )}
