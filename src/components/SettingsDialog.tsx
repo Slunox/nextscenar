@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Download, ExternalLink, KeyRound, Upload, X } from 'lucide-react'
 import { DEFAULT_TMDB_KEY, useStore } from '../store'
+import { cloudEnabled } from '../cloud'
 import { Modal, toast } from '../ui'
 import { searchMedia } from '../tmdb'
 import type { Card } from '../types'
@@ -115,7 +116,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             </button>
             <input ref={file} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
           </div>
-          <span className="hint">Les fiches sont enregistrées automatiquement dans ce navigateur (synchro Firebase prévue plus tard).</span>
+          <span className="hint">{cloudEnabled ? 'Les fiches importées sont ajoutées à ton compte et synchronisées.' : 'Les fiches sont enregistrées automatiquement dans ce navigateur.'}</span>
         </div>
       </div>
     </Modal>
