@@ -5,6 +5,7 @@ import type { Card } from '../types'
 import { getCategory } from '../templates'
 import { cardProgress, cardWords, formatDuration, useStore } from '../store'
 import { Ring } from '../ui'
+import { TagPill } from '../tags'
 
 export function CardView({ card, overlay = false, ghost = false }: { card: Card; overlay?: boolean; ghost?: boolean }) {
   const cat = getCategory(card.categoryId)
@@ -59,6 +60,14 @@ export function CardView({ card, overlay = false, ghost = false }: { card: Card;
         </div>
         <h3 className="kcard-title">{card.title}</h3>
         {sub && <div className="kcard-sub">{sub}</div>}
+        {card.tags.length > 0 && (
+          <div className="kcard-tags">
+            {card.tags.slice(0, 3).map((t) => (
+              <TagPill key={t} tag={t} size="sm" />
+            ))}
+            {card.tags.length > 3 && <span className="tpill-more">+{card.tags.length - 3}</span>}
+          </div>
+        )}
         <div className="kcard-meta">
           {card.priority === 'high' && (
             <span className="prio" title="Prioritaire">

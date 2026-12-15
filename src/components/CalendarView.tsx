@@ -18,6 +18,7 @@ import type { Card } from '../types'
 import { getCategory, getStatus } from '../templates'
 import { useStore } from '../store'
 import { toast } from '../ui'
+import { tagHue } from '../tags'
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
@@ -58,6 +59,16 @@ function Chip({ card, overlay = false, ghost = false }: { card: Card; overlay?: 
           {status.label}
           {card.media && <span className="muted">{card.media.type === 'tv' ? <Tv size={10} /> : <Film size={10} />}</span>}
         </span>
+        {card.tags.length > 0 && (
+          <span className="cal-chip-tags">
+            {card.tags.slice(0, 2).map((t) => (
+              <span key={t} style={{ ['--h' as string]: tagHue(t) }}>
+                #{t}
+              </span>
+            ))}
+            {card.tags.length > 2 && <span className="more">+{card.tags.length - 2}</span>}
+          </span>
+        )}
       </span>
     </div>
   )
@@ -76,7 +87,7 @@ function DraggableChip({ card }: { card: Card }) {
       {...attributes}
       {...listeners}
       onClick={() => setOpen(card.id)}
-      title={`${card.title} — ${getStatus(card.status).label}`}
+      title={`${card.title} — ${getStatus(card.status).label}${card.tags.length ? ' — ' + card.tags.map((t) => '#' + t).join(' ') : ''}`}
     >
       <Chip card={card} ghost={isDragging} />
     </motion.div>

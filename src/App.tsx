@@ -10,6 +10,8 @@ import { Prompter } from './components/Prompter'
 import { SettingsDialog } from './components/SettingsDialog'
 import { AccountMenu, AuthScreen } from './components/Account'
 import { cloudEnabled, useCloud } from './cloud'
+import { useTagFilter } from './tags'
+import { TagFilter } from './components/TagFilter'
 import { CATEGORIES, STATUSES } from './templates'
 import { cardWords, formatDuration, stripHtml, useStore } from './store'
 import { Toasts } from './ui'
@@ -22,6 +24,7 @@ export default function App() {
   const prompterId = useStore((s) => s.prompterCardId)
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<string | null>(null)
+  const tag = useTagFilter((s) => s.tag)
   const [newIn, setNewIn] = useState<StatusId | null>(null)
   const [settings, setSettings] = useState(false)
   const [view, setView] = useState<'board' | 'calendar'>(() => (localStorage.getItem('nextscenar-view') === 'calendar' ? 'calendar' : 'board'))
@@ -37,13 +40,14 @@ export default function App() {
     return cards.filter(
       (c) =>
         (!cat || c.categoryId === cat) &&
+        (!tag || c.tags.includes(tag)) &&
         (!q ||
           c.title.toLowerCase().includes(q) ||
           c.media?.title.toLowerCase().includes(q) ||
           c.tags.some((t) => t.toLowerCase().includes(q)) ||
           c.sections.some((s) => stripHtml(s.content).toLowerCase().includes(q))),
     )
-  }, [cards, query, cat])
+  }, [cards, query, cat, tag])
 
   const openCard = cards.find((c) => c.id === openId)
   const prompterCard = cards.find((c) => c.id === prompterId)
@@ -108,6 +112,7 @@ export default function App() {
               </button>
             ))}
           </div>
+          <TagFilter />
           <div className="view-switch">
             {([
               ['board', 'Kanban', Columns3],
