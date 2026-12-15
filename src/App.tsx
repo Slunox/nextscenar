@@ -80,6 +80,17 @@ export default function App() {
             <input ref={searchRef} placeholder="Rechercher une fiche, un titre, un mot…" value={query} onChange={(e) => setQuery(e.target.value)} />
             <span className="kbd">/</span>
           </label>
+          <div className="top-actions">
+            <button className="btn icon ghost" title="Réglages" onClick={() => setSettings(true)}>
+              <Settings size={18} />
+            </button>
+            <button className="btn primary" onClick={() => setNewIn('idea')}>
+              <Plus size={17} /> Nouvelle fiche <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: '#fff' }}>N</span>
+            </button>
+          </div>
+        </header>
+
+        <nav className="filterbar">
           <div className="chips">
             <button className={`chip${!cat ? ' on' : ''}`} onClick={() => setCat(null)}>
               Tout
@@ -101,15 +112,7 @@ export default function App() {
               </button>
             ))}
           </div>
-          <div className="top-actions">
-            <button className="btn icon ghost" title="Réglages" onClick={() => setSettings(true)}>
-              <Settings size={18} />
-            </button>
-            <button className="btn primary" onClick={() => setNewIn('idea')}>
-              <Plus size={17} /> Nouvelle fiche <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: '#fff' }}>N</span>
-            </button>
-          </div>
-        </header>
+        </nav>
 
         <div className="stats">
           <div className="stat" style={{ ['--c' as string]: '#3fd0c9' }}>

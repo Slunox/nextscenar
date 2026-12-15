@@ -583,3 +583,21 @@ input[type=range] { accent-color: var(--pink); }
   .cal-chip-status, .cal-sub { display: none; }
   .cal-title { min-width: 0; font-size: 18px; }
 }
+
+/* ---------- Barre filtres + vue ---------- */
+.filterbar { display: flex; align-items: center; gap: 14px; padding: 12px 24px 0; }
+.filterbar .chips { flex: 1; min-width: 0; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+.col-empty.first { cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; font: inherit; font-weight: 600; color: var(--text); border-color: color-mix(in srgb, var(--violet) 55%, transparent); background: color-mix(in srgb, var(--violet) 10%, transparent); animation: firstPulse 2.4s var(--ease) infinite; }
+.col-empty.first:hover { background: color-mix(in srgb, var(--violet) 18%, transparent); transform: translateY(-2px); }
+@keyframes firstPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--violet) 0%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--violet) 14%, transparent), 0 10px 30px -12px var(--violet); } }
+@media (max-width: 760px) {
+  .filterbar { padding: 10px 14px 0; flex-wrap: wrap; }
+  .filterbar .chips { flex-basis: 100%; order: 2; }
+}
+
+/* Dépôt : la carte se redresse pendant qu'elle rejoint sa place */
+.dropping .kcard.overlay, .dropping .cal-chip.overlay {
+  transform: none; animation: none;
+  box-shadow: 0 6px 16px -8px rgba(0,0,0,.6);
+  transition: transform .2s cubic-bezier(.2,.9,.3,1), box-shadow .2s ease-out;
+}

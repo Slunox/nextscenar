@@ -2,7 +2,6 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Card, MediaInfo, Section, StatusId } from './types'
 import { getCategory } from './templates'
-import { demoCards } from './demo'
 
 /**
  * Stockage local (localStorage) pour l'instant.
@@ -50,7 +49,7 @@ const touch = (c: Card): Card => ({ ...c, updatedAt: Date.now() })
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
-      cards: demoCards(),
+      cards: [],
       openCardId: null,
       prompterCardId: null,
       settings: {
@@ -203,11 +202,27 @@ export const useStore = create<State>()(
     }),
     {
       name: 'nextscenar',
-      version: 1,
+      version: 2,
+      // v2 : suppression des fiches d’exemple des premières versions
+      migrate: (persisted, version) => {
+        const st = persisted as { cards?: Card[] }
+        if (version < 2 && st?.cards) st.cards = st.cards.filter((c) => !DEMO_TITLES.has(c.title))
+        return st as never
+      },
       partialize: (s) => ({ cards: s.cards, settings: s.settings }),
     },
   ),
 )
+
+const DEMO_TITLES = new Set([
+  'Top 5 des séries SF de 2026',
+  'Les sorties de janvier',
+  'Avis : ma série coup de cœur',
+  'Mes visionnages de décembre',
+  'Critique du blockbuster de Noël',
+  'Le trailer qui a tout cassé',
+  'FAQ : vos questions',
+])
 
 /** Utilitaires texte */
 export const stripHtml = (html: string) =>

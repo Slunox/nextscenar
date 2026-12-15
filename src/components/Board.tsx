@@ -25,14 +25,14 @@ import { cardWords, formatDuration, useStore } from '../store'
 import { CardView, SortableCard } from './KanbanCard'
 import { burst, toast } from '../ui'
 
+// Dépôt : la carte glisse à sa place pendant qu’elle se redresse (classe .dropping)
 const dropAnimation: DropAnimation = {
-  duration: 380,
-  easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)',
-  sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.35' } } }),
-  keyframes: ({ transform }) => [
-    { transform: `translate3d(${transform.initial.x}px, ${transform.initial.y}px, 0) rotate(3.5deg) scale(1.05)` },
-    { transform: `translate3d(${transform.final.x}px, ${transform.final.y}px, 0) rotate(0deg) scale(1)` },
-  ],
+  duration: 220,
+  easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)',
+  sideEffects: (args) => {
+    args.dragOverlay.node.classList.add('dropping')
+    return defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.35' } } })(args)
+  },
 }
 
 // D'abord ce qui est sous le pointeur, sinon la colonne/carte la plus proche
@@ -48,6 +48,7 @@ const collision: CollisionDetection = (args) => {
 function Column({ status, cards, onAdd, index, highlight }: { status: Status; cards: Card[]; onAdd: () => void; index: number; highlight: boolean }) {
   const { setNodeRef } = useDroppable({ id: `col:${status.id}`, data: { type: 'col', status: status.id } })
   const wpm = useStore((s) => s.settings.wpm)
+  const first = useStore((s) => s.cards.length === 0) && index === 0
   const words = cards.reduce((n, c) => n + cardWords(c), 0)
   return (
     <motion.section
@@ -79,7 +80,15 @@ function Column({ status, cards, onAdd, index, highlight }: { status: Status; ca
             <SortableCard key={c.id} card={c} />
           ))}
         </SortableContext>
-        {cards.length === 0 && <div className="col-empty">Glisse une fiche ici</div>}
+        {cards.length === 0 &&
+            (first ? (
+              <button className="col-empty first" onClick={onAdd}>
+                <Plus size={18} />
+                Crée ta première fiche
+              </button>
+            ) : (
+              <div className="col-empty">Glisse une fiche ici</div>
+            ))}
       </div>
     </motion.section>
   )

@@ -29,13 +29,20 @@ const parse = (s: string) => {
 }
 const longDate = (s: string) => parse(s).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 
+// Dépôt : la fiche se pose sur place (redressée, en fondu) pendant que la vraie apparaît dans le jour cible
 const dropAnimation: DropAnimation = {
-  duration: 300,
-  easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)',
-  keyframes: ({ transform }) => [
-    { transform: `translate3d(${transform.initial.x}px, ${transform.initial.y}px, 0) rotate(-3deg) scale(1.06)` },
-    { transform: `translate3d(${transform.final.x}px, ${transform.final.y}px, 0) rotate(0deg) scale(1)` },
-  ],
+  duration: 160,
+  easing: 'ease-out',
+  keyframes: ({ transform }) => {
+    const at = `translate3d(${transform.initial.x}px, ${transform.initial.y}px, 0)`
+    return [
+      { transform: at, opacity: 1 },
+      { transform: at + ' scale(0.96)', opacity: 0 },
+    ]
+  },
+  sideEffects: ({ dragOverlay }) => {
+    dragOverlay.node.classList.add('dropping')
+  },
 }
 
 function Chip({ card, overlay = false, ghost = false }: { card: Card; overlay?: boolean; ghost?: boolean }) {
@@ -61,12 +68,10 @@ function DraggableChip({ card }: { card: Card }) {
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: card.id })
   return (
     <motion.div
-      layout
-      layoutId={`cal-${card.id}`}
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, scale: 0.9 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+      transition={{ type: 'spring', stiffness: 520, damping: 30 }}
       ref={setNodeRef}
       {...attributes}
       {...listeners}

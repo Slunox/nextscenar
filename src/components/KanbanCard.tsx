@@ -92,7 +92,7 @@ export function SortableCard({ card }: { card: Card }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: card.id,
     data: { type: 'card', status: card.status },
-    transition: { duration: 320, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+    transition: { duration: 220, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1)' },
   })
   const open = useStore((s) => s.setOpenCard)
   return (
