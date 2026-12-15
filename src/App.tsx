@@ -95,8 +95,8 @@ export default function App() {
             <button className="btn icon ghost" title="Réglages" onClick={() => setSettings(true)}>
               <Settings size={18} />
             </button>
-            <button className="btn primary" onClick={() => setNewIn('idea')}>
-              <Plus size={17} /> Nouvelle fiche <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: '#fff' }}>N</span>
+            <button className="btn primary new-btn" onClick={() => setNewIn('idea')} title="Nouvelle fiche (N)">
+              <Plus size={17} /> <span className="lbl">Nouvelle fiche</span> <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: '#fff' }}>N</span>
             </button>
           </div>
         </header>

@@ -117,7 +117,12 @@ export function SectionList({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  const scrollerOf = () => listRef.current?.closest('.sections') as HTMLElement | null
+  // La zone qui défile : les sections (ordinateur), ou toute la fiche sur téléphone (.sections n'y défile pas)
+  const scrollerOf = () => {
+    const sections = listRef.current?.closest<HTMLElement>('.sections')
+    if (sections && getComputedStyle(sections).overflowY !== 'visible') return sections
+    return listRef.current?.closest<HTMLElement>('.editor-grid') ?? null
+  }
 
   /** Replie toutes les sections et garde celle attrapée sous le pointeur */
   const prepare = (id: string, y: number) => {

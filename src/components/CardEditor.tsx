@@ -159,10 +159,10 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
             <span className="pill" style={{ ['--c' as string]: cat.color }}>
               {cat.emoji} {cat.label}
             </span>
-            <span className="hint">Modifiée {new Date(card.updatedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+            <span className="hint modified">Modifiée {new Date(card.updatedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>
             <div className="row" style={{ marginLeft: 'auto', gap: 6 }}>
               <button className="btn ghost sm" onClick={exportMd} title="Copier le script en Markdown">
-                <ClipboardCopy size={14} /> Copier
+                <ClipboardCopy size={14} /> <span className="lbl">Copier</span>
               </button>
               <button
                 className="btn ghost sm"
@@ -178,8 +178,8 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
               <button className="btn ghost sm danger" onClick={del} title="Supprimer la fiche">
                 <Trash2 size={14} />
               </button>
-              <button className="btn primary sm" onClick={() => setPrompter(card.id)}>
-                <MonitorPlay size={15} /> Prompteur
+              <button className="btn primary sm" onClick={() => setPrompter(card.id)} title="Prompteur">
+                <MonitorPlay size={15} /> <span className="lbl">Prompteur</span>
               </button>
               <button className="btn ghost sm icon" onClick={close} title="Fermer (Échap)">
                 <X size={17} />

@@ -2,14 +2,10 @@ import { useMemo, useRef, useState } from 'react'
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
   closestCorners,
   defaultDropAnimationSideEffects,
   pointerWithin,
   useDroppable,
-  useSensor,
-  useSensors,
   type CollisionDetection,
   type DragEndEvent,
   type DragOverEvent,
@@ -24,6 +20,7 @@ import { STATUSES, getStatus } from '../templates'
 import { cardWords, formatDuration, useStore } from '../store'
 import { CardView, SortableCard } from './KanbanCard'
 import { burst, toast } from '../ui'
+import { useDragSensors } from '../useMobile'
 
 // Dépôt : la carte glisse à sa place pendant qu’elle se redresse (classe .dropping)
 const dropAnimation: DropAnimation = {
@@ -103,10 +100,20 @@ export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusI
   const startStatus = useRef<StatusId | null>(null)
   const lastPointer = useRef({ x: 0, y: 0 })
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  )
+  const sensors = useDragSensors({ coordinateGetter: sortableKeyboardCoordinates })
+  const boardRef = useRef<HTMLDivElement>(null)
+  // Téléphone : colonne visible (une à la fois), pour la barre des étapes
+  const [visible, setVisible] = useState(0)
+  const onBoardScroll = () => {
+    const el = boardRef.current
+    const col = el?.querySelector<HTMLElement>('.col')
+    if (!el || !col) return
+    setVisible(Math.round(el.scrollLeft / (col.offsetWidth + 14)))
+  }
+  const goCol = (i: number) => {
+    const col = boardRef.current?.querySelectorAll<HTMLElement>('.col')[i]
+    if (col) boardRef.current!.scrollTo({ left: col.offsetLeft - boardRef.current!.offsetLeft - 14, behavior: 'smooth' })
+  }
 
   const byStatus = useMemo(() => {
     const m = Object.fromEntries(STATUSES.map((s) => [s.id, [] as Card[]])) as Record<StatusId, Card[]>
@@ -180,7 +187,16 @@ export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusI
         setOverStatus(null)
       }}
     >
-      <div className="board">
+      <nav className="col-nav" aria-label="Étapes">
+        {STATUSES.map((s, i) => (
+          <button key={s.id} className={visible === i ? 'on' : ''} style={{ ['--c' as string]: s.color }} onClick={() => goCol(i)}>
+            <i />
+            {s.label}
+            <span>{byStatus[s.id].length}</span>
+          </button>
+        ))}
+      </nav>
+      <div className="board" ref={boardRef} onScroll={onBoardScroll}>
         {STATUSES.map((s, i) => (
           <Column key={s.id} status={s} index={i} cards={byStatus[s.id]} highlight={!!activeId && overStatus === s.id} onAdd={() => onAdd(s.id)} />
         ))}

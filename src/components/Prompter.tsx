@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import type { Card } from '../types'
 import { countWords, formatDuration, useStore } from '../store'
+import { useIsMobile } from '../useMobile'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -42,6 +43,9 @@ export function Prompter({ card }: { card: Card }) {
   const started = useRef(false)
 
   const { prompterFont: font, prompterSpeed: speed, prompterMirror: mirror, prompterWidth: width } = settings
+  // Téléphone : le réglage (partagé avec l'ordinateur) est réduit pour tenir sur un petit écran.
+  const mobile = useIsMobile()
+  const shown = mobile ? Math.max(20, Math.round(font * 0.55)) : font
   const sections = useMemo(
     () => card.sections.filter((s) => (withSpoilers || !s.spoiler) && (countWords(s.content) > 0 || s.media)),
     [card.sections, withSpoilers],
@@ -59,7 +63,7 @@ export function Prompter({ card }: { card: Card }) {
       const dt = Math.min(0.05, (t - last) / 1000)
       last = t
       // vitesse proportionnelle à la taille du texte → même rythme de lecture
-      pos.current += dt * speed * (font / 40) * 1.1
+      pos.current += dt * speed * (shown / 40) * 1.1
       el.scrollTop = pos.current
       if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) setPlaying(false)
       raf = requestAnimationFrame(tick)
@@ -70,7 +74,7 @@ export function Prompter({ card }: { card: Card }) {
       cancelAnimationFrame(raf)
       clearInterval(timer)
     }
-  }, [playing, speed, font])
+  }, [playing, speed, shown])
 
   // section courante + progression par section (ligne de lecture à 38 %)
   const onScroll = useCallback(() => {
@@ -89,7 +93,7 @@ export function Prompter({ card }: { card: Card }) {
     setProgress(prog)
   }, [playing])
 
-  useEffect(onScroll, [sections, font, width, onScroll])
+  useEffect(onScroll, [sections, shown, width, onScroll])
 
   const toggle = () => {
     if (playing) return setPlaying(false)
@@ -167,9 +171,11 @@ export function Prompter({ card }: { card: Card }) {
       t = setTimeout(() => setIdle(true), 1800)
     }
     window.addEventListener('mousemove', wake)
+    window.addEventListener('touchstart', wake)
     return () => {
       clearTimeout(t)
       window.removeEventListener('mousemove', wake)
+      window.removeEventListener('touchstart', wake)
     }
   }, [playing])
 
@@ -204,9 +210,9 @@ export function Prompter({ card }: { card: Card }) {
       </div>
 
       <div className="prompter-fade top" />
-      <div className="prompter-guide" style={{ height: font * 1.6, marginTop: -font * 0.3 }} />
+      <div className="prompter-guide" style={{ height: shown * 1.6, marginTop: -shown * 0.3 }} />
       <div className="prompter-scroll" ref={scroller} onScroll={onScroll} onClick={toggle}>
-        <div className="prompter-text" style={{ fontSize: font, width: `${width}%` }}>
+        <div className="prompter-text" style={{ fontSize: shown, width: mobile ? '92%' : `${width}%` }}>
           {sections.map((s, i) => (
             <section key={s.id} data-p={i} className={`p-section${s.spoiler ? ' spoiler' : ''}`} style={{ opacity: i === current ? 1 : 0.42 }}>
               <h2>
@@ -266,7 +272,7 @@ export function Prompter({ card }: { card: Card }) {
             <Plus size={14} />
           </button>
         </div>
-        <div className="grp" title="Largeur du texte">
+        <div className="grp p-width" title="Largeur du texte">
           <Rows3 size={15} className="muted" />
           <input type="range" min={40} max={95} value={width} onChange={(e) => updateSettings({ prompterWidth: Number(e.target.value) })} style={{ width: 80 }} />
         </div>
