@@ -1,0 +1,243 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import type { Card, MediaInfo, Section, StatusId } from './types'
+import { getCategory } from './templates'
+import { demoCards } from './demo'
+
+/**
+ * Stockage local (localStorage) pour l'instant.
+ * Pour passer à Firebase plus tard : garder ces actions comme API publique
+ * et remplacer le middleware `persist` par une synchro Firestore
+ * (une collection `cards`, un document par fiche).
+ */
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
+
+export interface Settings {
+  tmdbKey: string
+  language: string
+  region: string
+  wpm: number
+  prompterFont: number
+  prompterSpeed: number
+  prompterMirror: boolean
+  prompterWidth: number
+}
+
+interface State {
+  cards: Card[]
+  settings: Settings
+  openCardId: string | null
+  prompterCardId: string | null
+  createCard: (categoryId: string, media?: MediaInfo, title?: string) => string
+  updateCard: (id: string, patch: Partial<Card>) => void
+  deleteCard: (id: string) => void
+  duplicateCard: (id: string) => string
+  moveCard: (id: string, status: StatusId, overId?: string | null) => void
+  reorderCard: (id: string, overId: string) => void
+  updateSection: (cardId: string, sectionId: string, patch: Partial<Section>) => void
+  addSection: (cardId: string, afterId?: string) => void
+  removeSection: (cardId: string, sectionId: string) => void
+  reorderSections: (cardId: string, from: number, to: number) => void
+  setOpenCard: (id: string | null) => void
+  setPrompter: (id: string | null) => void
+  updateSettings: (patch: Partial<Settings>) => void
+  importCards: (cards: Card[], replace: boolean) => void
+}
+
+const touch = (c: Card): Card => ({ ...c, updatedAt: Date.now() })
+
+export const useStore = create<State>()(
+  persist(
+    (set, get) => ({
+      cards: demoCards(),
+      openCardId: null,
+      prompterCardId: null,
+      settings: {
+        tmdbKey: '',
+        language: 'fr-FR',
+        region: 'FR',
+        wpm: 160,
+        prompterFont: 64,
+        prompterSpeed: 40,
+        prompterMirror: false,
+        prompterWidth: 70,
+      },
+
+      createCard: (categoryId, media, title) => {
+        const cat = getCategory(categoryId)
+        const id = uid()
+        const now = Date.now()
+        const card: Card = {
+          id,
+          title: title || media?.title || `Nouvelle fiche ${cat.label.toLowerCase()}`,
+          categoryId,
+          status: 'idea',
+          media,
+          sections: cat.sections.map((s) => ({
+            id: uid(),
+            title: s.title,
+            hint: s.hint,
+            spoiler: s.spoiler,
+            content: s.content ?? '',
+            mediaSlot: s.withMedia,
+          })),
+          checklist: (cat.checklist ?? []).map((text) => ({ id: uid(), text, done: false })),
+          tags: [],
+          priority: 'normal',
+          createdAt: now,
+          updatedAt: now,
+        }
+        set((st) => ({ cards: [card, ...st.cards] }))
+        return id
+      },
+
+      updateCard: (id, patch) =>
+        set((st) => ({ cards: st.cards.map((c) => (c.id === id ? touch({ ...c, ...patch }) : c)) })),
+
+      deleteCard: (id) =>
+        set((st) => ({
+          cards: st.cards.filter((c) => c.id !== id),
+          openCardId: st.openCardId === id ? null : st.openCardId,
+        })),
+
+      duplicateCard: (id) => {
+        const src = get().cards.find((c) => c.id === id)
+        if (!src) return id
+        const nid = uid()
+        const now = Date.now()
+        const copy: Card = {
+          ...structuredClone(src),
+          id: nid,
+          title: `${src.title} (copie)`,
+          status: 'idea',
+          createdAt: now,
+          updatedAt: now,
+        }
+        copy.sections = copy.sections.map((s) => ({ ...s, id: uid() }))
+        set((st) => {
+          const idx = st.cards.findIndex((c) => c.id === id)
+          const cards = [...st.cards]
+          cards.splice(idx + 1, 0, copy)
+          return { cards }
+        })
+        return nid
+      },
+
+      moveCard: (id, status, overId) =>
+        set((st) => {
+          const cards = [...st.cards]
+          const from = cards.findIndex((c) => c.id === id)
+          if (from < 0) return st
+          const [card] = cards.splice(from, 1)
+          const moved = card.status === status ? card : touch({ ...card, status })
+          let to = overId ? cards.findIndex((c) => c.id === overId) : -1
+          if (to < 0) {
+            // fin de colonne : après la dernière carte du même statut
+            let last = -1
+            cards.forEach((c, i) => c.status === status && (last = i))
+            to = last >= 0 ? last + 1 : cards.length
+          }
+          cards.splice(to, 0, moved)
+          return { cards }
+        }),
+
+      reorderCard: (id, overId) =>
+        set((st) => {
+          const from = st.cards.findIndex((c) => c.id === id)
+          const to = st.cards.findIndex((c) => c.id === overId)
+          if (from < 0 || to < 0 || from === to) return st
+          const cards = [...st.cards]
+          const [c] = cards.splice(from, 1)
+          cards.splice(to, 0, c)
+          return { cards }
+        }),
+
+      updateSection: (cardId, sectionId, patch) =>
+        set((st) => ({
+          cards: st.cards.map((c) =>
+            c.id === cardId
+              ? touch({ ...c, sections: c.sections.map((s) => (s.id === sectionId ? { ...s, ...patch } : s)) })
+              : c,
+          ),
+        })),
+
+      addSection: (cardId, afterId) =>
+        set((st) => ({
+          cards: st.cards.map((c) => {
+            if (c.id !== cardId) return c
+            const sections = [...c.sections]
+            const idx = afterId ? sections.findIndex((s) => s.id === afterId) + 1 : sections.length
+            sections.splice(idx, 0, { id: uid(), title: 'Nouvelle section', content: '' })
+            return touch({ ...c, sections })
+          }),
+        })),
+
+      removeSection: (cardId, sectionId) =>
+        set((st) => ({
+          cards: st.cards.map((c) =>
+            c.id === cardId ? touch({ ...c, sections: c.sections.filter((s) => s.id !== sectionId) }) : c,
+          ),
+        })),
+
+      reorderSections: (cardId, from, to) =>
+        set((st) => ({
+          cards: st.cards.map((c) => {
+            if (c.id !== cardId) return c
+            const sections = [...c.sections]
+            const [s] = sections.splice(from, 1)
+            sections.splice(to, 0, s)
+            return touch({ ...c, sections })
+          }),
+        })),
+
+      setOpenCard: (id) => set({ openCardId: id }),
+      setPrompter: (id) => set({ prompterCardId: id }),
+      updateSettings: (patch) => set((st) => ({ settings: { ...st.settings, ...patch } })),
+      importCards: (incoming, replace) =>
+        set((st) => {
+          if (replace) return { cards: incoming }
+          const ids = new Set(st.cards.map((c) => c.id))
+          return { cards: [...st.cards, ...incoming.filter((c) => !ids.has(c.id))] }
+        }),
+    }),
+    {
+      name: 'nextscenar',
+      version: 1,
+      partialize: (s) => ({ cards: s.cards, settings: s.settings }),
+    },
+  ),
+)
+
+/** Utilitaires texte */
+export const stripHtml = (html: string) =>
+  html
+    .replace(/<\/(p|h\d|li|blockquote)>/g, '\n')
+    .replace(/<br\s*\/?>/g, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+
+export const countWords = (html: string) => {
+  const t = stripHtml(html).trim()
+  return t ? t.split(/\s+/).length : 0
+}
+
+export const cardWords = (c: Card) => c.sections.reduce((n, s) => n + countWords(s.content), 0)
+
+export const formatDuration = (words: number, wpm: number) => {
+  const secs = Math.round((words / Math.max(60, wpm)) * 60)
+  const m = Math.floor(secs / 60)
+  const s = secs % 60
+  return m ? `${m} min ${s.toString().padStart(2, '0')}` : `${s} s`
+}
+
+export const cardProgress = (c: Card) => {
+  if (!c.sections.length) return 0
+  const filled = c.sections.filter((s) => countWords(s.content) >= 5).length
+  return filled / c.sections.length
+}

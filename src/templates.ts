@@ -1,0 +1,133 @@
+import type { Category, Status } from './types'
+
+export const STATUSES: Status[] = [
+  { id: 'idea', label: 'Idées', hint: 'En vrac, à creuser', color: '#8b8fa3' },
+  { id: 'writing', label: 'Écriture', hint: 'Script en cours', color: '#f5b740' },
+  { id: 'ready', label: 'Prêt à tourner', hint: 'Script validé', color: '#3fd0c9' },
+  { id: 'shot', label: 'Tourné', hint: 'Rushes dans la boîte', color: '#7c8cff' },
+  { id: 'editing', label: 'Montage', hint: 'Cut, son, miniature', color: '#c77dff' },
+  { id: 'published', label: 'Publié', hint: 'En ligne 🎉', color: '#4ade80' },
+]
+
+const P = (t: string) => `<p>${t}</p>`
+
+export const CATEGORIES: Category[] = [
+  {
+    id: 'series-review',
+    label: 'Avis de série',
+    emoji: '📺',
+    color: '#ff5c8a',
+    description: 'Critique complète d’une série ou d’une saison',
+    needsMedia: true,
+    sections: [
+      { title: 'Accroche', hint: 'Les 10 premières secondes : pourquoi rester ?' },
+      { title: 'Intro', hint: 'Présente la série, la chaîne/plateforme, le contexte.' },
+      { title: 'Synopsis (sans spoil)', hint: 'Le pitch en 3-4 phrases.' },
+      { title: 'Ce que j’ai aimé', hint: 'Points forts : écriture, casting, réalisation…' },
+      { title: 'Ce qui coince', hint: 'Les défauts, les longueurs.' },
+      { title: 'Zone spoiler', hint: 'Prévenir avant d’entrer ! Analyse détaillée.', spoiler: true },
+      { title: 'Verdict & note', hint: 'Ta note finale et à qui tu la conseilles.' },
+      { title: 'Outro', hint: 'Abonnement, commentaire, prochaine vidéo.', content: P('Dis-moi en commentaire ce que tu en as pensé…') },
+    ],
+    checklist: ['Miniature', 'Extraits / B-roll', 'Bande-annonce récupérée', 'Note à l’écran'],
+  },
+  {
+    id: 'movie-review',
+    label: 'Avis de film',
+    emoji: '🎬',
+    color: '#ff8a3d',
+    description: 'Critique d’un film',
+    needsMedia: true,
+    sections: [
+      { title: 'Accroche' },
+      { title: 'Intro', hint: 'Réalisateur, casting, contexte de sortie.' },
+      { title: 'Synopsis (sans spoil)' },
+      { title: 'Points forts' },
+      { title: 'Points faibles' },
+      { title: 'Zone spoiler', spoiler: true },
+      { title: 'Verdict & note' },
+      { title: 'Outro' },
+    ],
+    checklist: ['Miniature', 'Extraits', 'Bande-annonce'],
+  },
+  {
+    id: 'top5',
+    label: 'Top 5',
+    emoji: '🏆',
+    color: '#f5b740',
+    description: 'Classement thématique, chaque entrée liée à TMDB',
+    needsMedia: false,
+    sections: [
+      { title: 'Intro', hint: 'Le thème du top et les règles du classement.' },
+      { title: '#5', withMedia: true },
+      { title: '#4', withMedia: true },
+      { title: '#3', withMedia: true },
+      { title: '#2', withMedia: true },
+      { title: '#1', withMedia: true, hint: 'Le grand gagnant !' },
+      { title: 'Mentions honorables' },
+      { title: 'Outro', content: P('Et vous, c’est quoi votre top 5 ?') },
+    ],
+    checklist: ['Miniature', 'Visuels de chaque entrée', 'Transitions entre les places'],
+  },
+  {
+    id: 'upcoming',
+    label: 'Prochaines sorties',
+    emoji: '🗓️',
+    color: '#3fd0c9',
+    description: 'Les sorties à venir à ne pas manquer',
+    needsMedia: false,
+    sections: [
+      { title: 'Intro', hint: 'Période couverte (semaine, mois…).' },
+      { title: 'Sortie 1', withMedia: true },
+      { title: 'Sortie 2', withMedia: true },
+      { title: 'Sortie 3', withMedia: true },
+      { title: 'Celle que j’attends le plus' },
+      { title: 'Outro' },
+    ],
+    checklist: ['Dates vérifiées', 'Bandes-annonces'],
+  },
+  {
+    id: 'watchlog',
+    label: 'Mes visionnages',
+    emoji: '🍿',
+    color: '#7c8cff',
+    description: 'Ce que j’ai regardé dernièrement, en vrac',
+    needsMedia: false,
+    sections: [
+      { title: 'Intro', hint: 'Période et contexte.' },
+      { title: 'Visionnage 1', withMedia: true },
+      { title: 'Visionnage 2', withMedia: true },
+      { title: 'Visionnage 3', withMedia: true },
+      { title: 'Coup de cœur' },
+      { title: 'Déception' },
+      { title: 'Outro' },
+    ],
+  },
+  {
+    id: 'news',
+    label: 'Actu / News',
+    emoji: '📰',
+    color: '#c77dff',
+    description: 'Une annonce, un trailer, une rumeur',
+    needsMedia: true,
+    sections: [
+      { title: 'Accroche' },
+      { title: 'L’info', hint: 'Les faits, la source.' },
+      { title: 'Mon analyse' },
+      { title: 'Théories', spoiler: true },
+      { title: 'Outro' },
+    ],
+  },
+  {
+    id: 'free',
+    label: 'Format libre',
+    emoji: '✨',
+    color: '#8b8fa3',
+    description: 'Une page blanche avec intro / corps / outro',
+    needsMedia: false,
+    sections: [{ title: 'Intro' }, { title: 'Corps' }, { title: 'Outro' }],
+  },
+]
+
+export const getCategory = (id: string) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1]
+export const getStatus = (id: string) => STATUSES.find((s) => s.id === id) ?? STATUSES[0]

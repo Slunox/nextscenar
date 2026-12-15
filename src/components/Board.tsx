@@ -1,0 +1,182 @@
+import { useMemo, useRef, useState } from 'react'
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  closestCorners,
+  defaultDropAnimationSideEffects,
+  pointerWithin,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragOverEvent,
+  type DragStartEvent,
+  type DropAnimation,
+} from '@dnd-kit/core'
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { motion } from 'motion/react'
+import { Plus } from 'lucide-react'
+import type { Card, Status, StatusId } from '../types'
+import { STATUSES, getStatus } from '../templates'
+import { cardWords, formatDuration, useStore } from '../store'
+import { CardView, SortableCard } from './KanbanCard'
+import { burst, toast } from '../ui'
+
+const dropAnimation: DropAnimation = {
+  duration: 380,
+  easing: 'cubic-bezier(0.34, 1.4, 0.64, 1)',
+  sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.35' } } }),
+  keyframes: ({ transform }) => [
+    { transform: `translate3d(${transform.initial.x}px, ${transform.initial.y}px, 0) rotate(3.5deg) scale(1.05)` },
+    { transform: `translate3d(${transform.final.x}px, ${transform.final.y}px, 0) rotate(0deg) scale(1)` },
+  ],
+}
+
+// D'abord ce qui est sous le pointeur, sinon la colonne/carte la plus proche
+const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args)
+  if (hits.length) {
+    const card = hits.find((h) => !String(h.id).startsWith('col:'))
+    return card ? [card] : hits
+  }
+  return closestCorners(args)
+}
+
+function Column({ status, cards, onAdd, index, highlight }: { status: Status; cards: Card[]; onAdd: () => void; index: number; highlight: boolean }) {
+  const { setNodeRef } = useDroppable({ id: `col:${status.id}`, data: { type: 'col', status: status.id } })
+  const wpm = useStore((s) => s.settings.wpm)
+  const words = cards.reduce((n, c) => n + cardWords(c), 0)
+  return (
+    <motion.section
+      className={`col${highlight ? ' over' : ''}`}
+      style={{ ['--c' as string]: status.color }}
+      initial={{ opacity: 0, y: 24 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.06, type: 'spring', stiffness: 260, damping: 28 }}
+    >
+      <header className="col-head">
+        <span className="col-dot" />
+        <div>
+          <div className="col-title">
+            {status.label}
+            <span className="col-count">{cards.length}</span>
+          </div>
+          <div className="col-hint">
+            {status.hint}
+            {words > 0 && ` · ~${formatDuration(words, wpm)}`}
+          </div>
+        </div>
+        <button className="btn ghost sm icon" title="Nouvelle fiche ici" onClick={onAdd}>
+          <Plus size={16} />
+        </button>
+      </header>
+      <div ref={setNodeRef} className="col-body">
+        <SortableContext items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+          {cards.map((c) => (
+            <SortableCard key={c.id} card={c} />
+          ))}
+        </SortableContext>
+        {cards.length === 0 && <div className="col-empty">Glisse une fiche ici</div>}
+      </div>
+    </motion.section>
+  )
+}
+
+export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusId) => void }) {
+  const moveCard = useStore((s) => s.moveCard)
+  const reorderCard = useStore((s) => s.reorderCard)
+  const allCards = useStore((s) => s.cards)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [overStatus, setOverStatus] = useState<StatusId | null>(null)
+  const startStatus = useRef<StatusId | null>(null)
+  const lastPointer = useRef({ x: 0, y: 0 })
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
+
+  const byStatus = useMemo(() => {
+    const m = Object.fromEntries(STATUSES.map((s) => [s.id, [] as Card[]])) as Record<StatusId, Card[]>
+    cards.forEach((c) => m[c.status]?.push(c))
+    return m
+  }, [cards])
+
+  const active = activeId ? allCards.find((c) => c.id === activeId) : null
+
+  const statusOf = (id: string | number | undefined): StatusId | null => {
+    if (id == null) return null
+    const s = String(id)
+    if (s.startsWith('col:')) return s.slice(4) as StatusId
+    return allCards.find((c) => c.id === s)?.status ?? null
+  }
+
+  const onStart = (e: DragStartEvent) => {
+    setActiveId(String(e.active.id))
+    startStatus.current = statusOf(e.active.id)
+    const track = (ev: PointerEvent) => (lastPointer.current = { x: ev.clientX, y: ev.clientY })
+    window.addEventListener('pointermove', track)
+    window.addEventListener('pointerup', () => window.removeEventListener('pointermove', track), { once: true })
+  }
+
+  const onOver = ({ active, over }: DragOverEvent) => {
+    if (!over) return
+    const from = statusOf(active.id)
+    const to = statusOf(over.id)
+    setOverStatus(to)
+    if (!from || !to || from === to) return
+    const overId = String(over.id).startsWith('col:') ? null : String(over.id)
+    moveCard(String(active.id), to, overId)
+  }
+
+  const onEnd = ({ active, over }: DragEndEvent) => {
+    const id = String(active.id)
+    setActiveId(null)
+    setOverStatus(null)
+    if (over && !String(over.id).startsWith('col:') && over.id !== active.id) {
+      reorderCard(id, String(over.id))
+    }
+    const final = statusOf(id)
+    if (final && startStatus.current && final !== startStatus.current) {
+      const card = allCards.find((c) => c.id === id)
+      const prev = startStatus.current
+      if (final === 'published') {
+        const { x, y } = lastPointer.current
+        setTimeout(() => burst(x, y), 200)
+        toast(<>🎉 <b>{card?.title}</b> est publiée !</>)
+      } else {
+        toast(
+          <>
+            Déplacée vers <b>{getStatus(final).label}</b>
+          </>,
+          { label: 'Annuler', run: () => moveCard(id, prev) },
+        )
+      }
+    }
+    startStatus.current = null
+  }
+
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={collision}
+      onDragStart={onStart}
+      onDragOver={onOver}
+      onDragEnd={onEnd}
+      onDragCancel={() => {
+        setActiveId(null)
+        setOverStatus(null)
+      }}
+    >
+      <div className="board">
+        {STATUSES.map((s, i) => (
+          <Column key={s.id} status={s} index={i} cards={byStatus[s.id]} highlight={!!activeId && overStatus === s.id} onAdd={() => onAdd(s.id)} />
+        ))}
+      </div>
+      <DragOverlay dropAnimation={dropAnimation}>{active ? <CardView card={active} overlay /> : null}</DragOverlay>
+    </DndContext>
+  )
+}

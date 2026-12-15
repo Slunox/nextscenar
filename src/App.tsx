@@ -1,0 +1,179 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
+import { CalendarClock, Clapperboard, Clock, Plus, Search, Settings, Sparkles } from 'lucide-react'
+import { Logo } from './components/Logo'
+import { Board } from './components/Board'
+import { NewCardDialog } from './components/NewCardDialog'
+import { CardEditor } from './components/CardEditor'
+import { Prompter } from './components/Prompter'
+import { SettingsDialog } from './components/SettingsDialog'
+import { CATEGORIES, STATUSES } from './templates'
+import { cardWords, formatDuration, stripHtml, useStore } from './store'
+import { Toasts } from './ui'
+import type { StatusId } from './types'
+
+export default function App() {
+  const cards = useStore((s) => s.cards)
+  const wpm = useStore((s) => s.settings.wpm)
+  const openId = useStore((s) => s.openCardId)
+  const prompterId = useStore((s) => s.prompterCardId)
+  const [query, setQuery] = useState('')
+  const [cat, setCat] = useState<string | null>(null)
+  const [newIn, setNewIn] = useState<StatusId | null>(null)
+  const [settings, setSettings] = useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return cards.filter(
+      (c) =>
+        (!cat || c.categoryId === cat) &&
+        (!q ||
+          c.title.toLowerCase().includes(q) ||
+          c.media?.title.toLowerCase().includes(q) ||
+          c.tags.some((t) => t.toLowerCase().includes(q)) ||
+          c.sections.some((s) => stripHtml(s.content).toLowerCase().includes(q))),
+    )
+  }, [cards, query, cat])
+
+  const openCard = cards.find((c) => c.id === openId)
+  const prompterCard = cards.find((c) => c.id === prompterId)
+
+  // raccourcis globaux
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable=true]')
+      if (typing || openId || prompterId || newIn || settings) return
+      if (e.key === 'n' || e.key === 'N') (e.preventDefault(), setNewIn('idea'))
+      if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) (e.preventDefault(), searchRef.current?.focus())
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [openId, prompterId, newIn, settings])
+
+  const toShoot = cards.filter((c) => c.status === 'ready')
+  const inProgress = cards.filter((c) => ['idea', 'writing', 'ready'].includes(c.status))
+  const today = new Date().toISOString().slice(0, 10)
+  const nextShoot = cards
+    .filter((c) => c.shootDate && c.shootDate >= today && ['idea', 'writing', 'ready'].includes(c.status))
+    .sort((a, b) => a.shootDate!.localeCompare(b.shootDate!))[0]
+  const minutesToShoot = toShoot.reduce((n, c) => n + cardWords(c), 0)
+
+  return (
+    <>
+      <div className="ambient">
+        <div className="blob b1" />
+        <div className="blob b2" />
+        <div className="blob b3" />
+        <div className="grain" />
+      </div>
+
+      <div className="app">
+        <header className="topbar">
+          <Logo />
+          <label className="search">
+            <Search size={16} className="muted" />
+            <input ref={searchRef} placeholder="Rechercher une fiche, un titre, un mot…" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <span className="kbd">/</span>
+          </label>
+          <div className="chips">
+            <button className={`chip${!cat ? ' on' : ''}`} onClick={() => setCat(null)}>
+              Tout
+            </button>
+            {CATEGORIES.map((c) => (
+              <button key={c.id} className={`chip${cat === c.id ? ' on' : ''}`} style={{ ['--c' as string]: c.color }} onClick={() => setCat(cat === c.id ? null : c.id)}>
+                {c.emoji} {c.label}
+              </button>
+            ))}
+          </div>
+          <div className="top-actions">
+            <button className="btn icon ghost" title="Réglages" onClick={() => setSettings(true)}>
+              <Settings size={18} />
+            </button>
+            <button className="btn primary" onClick={() => setNewIn('idea')}>
+              <Plus size={17} /> Nouvelle fiche <span className="kbd" style={{ borderColor: 'rgba(255,255,255,.35)', color: '#fff' }}>N</span>
+            </button>
+          </div>
+        </header>
+
+        <div className="stats">
+          <div className="stat" style={{ ['--c' as string]: '#3fd0c9' }}>
+            <div className="ico">
+              <Clapperboard size={17} />
+            </div>
+            <div>
+              <div className="v">{toShoot.length}</div>
+              <div className="l">prête{toShoot.length > 1 ? 's' : ''} à tourner</div>
+            </div>
+          </div>
+          <div className="stat" style={{ ['--c' as string]: '#f5b740' }}>
+            <div className="ico">
+              <Sparkles size={17} />
+            </div>
+            <div>
+              <div className="v">{inProgress.length}</div>
+              <div className="l">en préparation</div>
+            </div>
+          </div>
+          <div className="stat" style={{ ['--c' as string]: '#ff4f8b' }}>
+            <div className="ico">
+              <Clock size={17} />
+            </div>
+            <div>
+              <div className="v">{minutesToShoot ? formatDuration(minutesToShoot, wpm) : '0 s'}</div>
+              <div className="l">de texte à enregistrer</div>
+            </div>
+          </div>
+          <div className="stat" style={{ ['--c' as string]: '#7c8cff' }}>
+            <div className="ico">
+              <CalendarClock size={17} />
+            </div>
+            <div>
+              <div className="v" style={{ fontSize: 15 }}>
+                {nextShoot ? new Date(nextShoot.shootDate!).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '—'}
+              </div>
+              <div className="l" style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {nextShoot ? nextShoot.title : 'aucun tournage planifié'}
+              </div>
+            </div>
+          </div>
+          <div className="stat stat-progress">
+            <div className="bar">
+              {STATUSES.map((s) => {
+                const n = cards.filter((c) => c.status === s.id).length
+                return n ? <span key={s.id} style={{ flexGrow: n, background: s.color }} title={`${s.label} : ${n}`} /> : null
+              })}
+            </div>
+            <div className="legend">
+              {STATUSES.map((s) => (
+                <span key={s.id}>
+                  <i style={{ background: s.color }} />
+                  {s.label} {cards.filter((c) => c.status === s.id).length}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <Board cards={filtered} onAdd={(s) => setNewIn(s)} />
+      </div>
+
+      <AnimatePresence>
+        {newIn && (
+          <NewCardDialog
+            status={newIn}
+            onClose={() => setNewIn(null)}
+            onOpenSettings={() => {
+              setNewIn(null)
+              setSettings(true)
+            }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>{openCard && <CardEditor key={openCard.id} card={openCard} onOpenSettings={() => setSettings(true)} />}</AnimatePresence>
+      <AnimatePresence>{settings && <SettingsDialog onClose={() => setSettings(false)} />}</AnimatePresence>
+      <AnimatePresence>{prompterCard && <Prompter card={prompterCard} />}</AnimatePresence>
+      <Toasts />
+    </>
+  )
+}

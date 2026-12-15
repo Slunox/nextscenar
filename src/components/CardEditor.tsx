@@ -1,0 +1,588 @@
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
+import {
+  CalendarDays,
+  Check,
+  ClipboardCopy,
+  CopyPlus,
+  Film,
+  Flame,
+  GripVertical,
+  ImagePlus,
+  MonitorPlay,
+  Plus,
+  RefreshCw,
+  Star,
+  Trash2,
+  Tv,
+  X,
+  Clapperboard,
+} from 'lucide-react'
+import type { Card, MediaInfo, Section } from '../types'
+import { CATEGORIES, STATUSES, getCategory } from '../templates'
+import { cardProgress, cardWords, countWords, formatDuration, stripHtml, uid, useStore } from '../store'
+import { formatDate, getDetails } from '../tmdb'
+import { Modal, Ring, burst, toast } from '../ui'
+import { SectionBlock } from './SectionBlock'
+import { MediaPicker } from './MediaPicker'
+
+type PickTarget = { kind: 'card' } | { kind: 'section'; id: string } | null
+
+export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSettings: () => void }) {
+  const close = () => useStore.getState().setOpenCard(null)
+  const updateCard = useStore((s) => s.updateCard)
+  const updateSection = useStore((s) => s.updateSection)
+  const addSection = useStore((s) => s.addSection)
+  const reorder = useStore((s) => s.reorderSections)
+  const setPrompter = useStore((s) => s.setPrompter)
+  const wpm = useStore((s) => s.settings.wpm)
+  const [pick, setPick] = useState<PickTarget>(null)
+  const [active, setActive] = useState<string | undefined>(card.sections[0]?.id)
+  const scroller = useRef<HTMLDivElement>(null)
+  const cat = getCategory(card.categoryId)
+  const m = card.media
+  const words = cardWords(card)
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !pick && !useStore.getState().prompterCardId) close()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [pick])
+
+  // section active = celle visible en haut de la zone d'écriture
+  useEffect(() => {
+    const root = scroller.current
+    if (!root) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        if (vis[0]) setActive((vis[0].target as HTMLElement).dataset.section)
+      },
+      { root, rootMargin: '0px 0px -65% 0px' },
+    )
+    root.querySelectorAll('[data-section]').forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [card.sections.length])
+
+  const goTo = (id: string) => {
+    document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setActive(id)
+  }
+
+  const onPicked = (media: MediaInfo) => {
+    if (pick?.kind === 'card') {
+      updateCard(card.id, { media })
+      toast(<>🎬 Infos de <b>{media.title}</b> importées</>)
+    } else if (pick?.kind === 'section') {
+      const s = card.sections.find((x) => x.id === pick.id)
+      updateSection(card.id, pick.id, {
+        media,
+        title: s && /^(#\d|Sortie \d|Visionnage \d)$/.test(s.title) ? `${s.title} — ${media.title}` : s?.title,
+      })
+    }
+    setPick(null)
+  }
+
+  const exportMd = async () => {
+    const lines = [`# ${card.title}`, '']
+    if (m) lines.push(`> ${m.title}${m.year ? ` (${m.year})` : ''}${m.overview ? ` — ${m.overview}` : ''}`, '')
+    card.sections.forEach((s) => {
+      lines.push(`## ${s.title}${s.spoiler ? ' ⚠️ SPOILER' : ''}`, '', stripHtml(s.content).trim(), '')
+    })
+    await navigator.clipboard.writeText(lines.join('\n'))
+    toast('📋 Script copié en Markdown')
+  }
+
+  const del = () => {
+    const snapshot = structuredClone(card)
+    useStore.getState().deleteCard(card.id)
+    toast(<>Fiche supprimée</>, { label: 'Annuler', run: () => useStore.getState().importCards([snapshot], false) }, 6000)
+  }
+
+  return (
+    <motion.div className="editor-wrap" initial={{ opacity: 1 }} exit={{ opacity: 1 }}>
+      <motion.div className="editor-scrim" onClick={close} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+      <motion.div
+        className="editor"
+        style={{ ['--cat' as string]: cat.color }}
+        initial={{ opacity: 0, y: 60, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 40, scale: 0.98 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 32 }}
+      >
+        {/* ---------- En-tête cinéma ---------- */}
+        <header className="hero">
+          <div className={`hero-bg${m?.backdrop ? '' : ' none'}`} style={m?.backdrop ? { backgroundImage: `url("${m.backdrop}")` } : undefined} />
+          <div className="hero-bar">
+            <span className="pill" style={{ ['--c' as string]: cat.color }}>
+              {cat.emoji} {cat.label}
+            </span>
+            <span className="hint">Modifiée {new Date(card.updatedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>
+            <div className="row" style={{ marginLeft: 'auto', gap: 6 }}>
+              <button className="btn ghost sm" onClick={exportMd} title="Copier le script en Markdown">
+                <ClipboardCopy size={14} /> Copier
+              </button>
+              <button
+                className="btn ghost sm"
+                title="Dupliquer"
+                onClick={() => {
+                  const id = useStore.getState().duplicateCard(card.id)
+                  useStore.getState().setOpenCard(id)
+                  toast('Fiche dupliquée')
+                }}
+              >
+                <CopyPlus size={14} />
+              </button>
+              <button className="btn ghost sm danger" onClick={del} title="Supprimer la fiche">
+                <Trash2 size={14} />
+              </button>
+              <button className="btn primary sm" onClick={() => setPrompter(card.id)}>
+                <MonitorPlay size={15} /> Prompteur
+              </button>
+              <button className="btn ghost sm icon" onClick={close} title="Fermer (Échap)">
+                <X size={17} />
+              </button>
+            </div>
+          </div>
+          <div className="hero-main">
+            <div className="hero-poster" style={m?.poster ? { backgroundImage: `url("${m.poster}")` } : undefined}>
+              {!m?.poster && (cat.needsMedia ? <Film size={28} /> : <span style={{ fontSize: 40 }}>{cat.emoji}</span>)}
+              <button onClick={() => setPick({ kind: 'card' })} title="Lier un film / une série">
+                <ImagePlus size={22} />
+              </button>
+            </div>
+            <div className="grow">
+              <input className="title-input" value={card.title} onChange={(e) => updateCard(card.id, { title: e.target.value })} />
+              <div className="hero-facts">
+                {m ? (
+                  <>
+                    <span>
+                      {m.type === 'tv' ? <Tv size={14} /> : <Film size={14} />} {m.title}
+                      {m.originalTitle && m.originalTitle !== m.title && <i className="muted"> ({m.originalTitle})</i>}
+                    </span>
+                    {m.releaseDate && <span>{formatDate(m.releaseDate)}</span>}
+                    {m.type === 'tv' && m.seasons != null && (
+                      <span>
+                        {m.seasons} saison{m.seasons > 1 ? 's' : ''} · {m.episodes} épisodes
+                      </span>
+                    )}
+                    {m.runtime ? <span>{m.runtime} min{m.type === 'tv' ? ' / ép.' : ''}</span> : null}
+                    {m.rating ? (
+                      <span>
+                        <Star size={13} className="star" fill="currentColor" /> {m.rating}/10
+                      </span>
+                    ) : null}
+                    {m.genres?.length ? <span>{m.genres.join(', ')}</span> : null}
+                  </>
+                ) : (
+                  <button className="btn sm" onClick={() => setPick({ kind: 'card' })}>
+                    <Film size={14} /> Lier un film ou une série
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div className="editor-grid">
+          {/* ---------- Plan ---------- */}
+          <Outline card={card} active={active} onGo={goTo} onReorder={(a, b) => reorder(card.id, a, b)} />
+
+          {/* ---------- Sections ---------- */}
+          <div className="sections" ref={scroller}>
+            <AnimatePresence initial={false}>
+              {card.sections.map((s, i) => (
+                <SectionBlock
+                  key={s.id}
+                  cardId={card.id}
+                  section={s}
+                  index={i}
+                  total={card.sections.length}
+                  onPickMedia={() => setPick({ kind: 'section', id: s.id })}
+                  onMove={(d) => reorder(card.id, i, i + d)}
+                />
+              ))}
+            </AnimatePresence>
+            <button className="add-section" onClick={() => addSection(card.id)}>
+              <Plus size={16} /> Ajouter une section
+            </button>
+          </div>
+
+          {/* ---------- Panneau latéral ---------- */}
+          <aside className="side">
+            <div className="side-block">
+              <h4>Statut</h4>
+              <div className="status-picker">
+                {STATUSES.map((s) => (
+                  <button
+                    key={s.id}
+                    className={`status-opt${card.status === s.id ? ' on' : ''}`}
+                    style={{ ['--c' as string]: s.color }}
+                    onClick={(e) => {
+                      if (s.id === 'published' && card.status !== 'published') burst(e.clientX, e.clientY)
+                      updateCard(card.id, { status: s.id })
+                    }}
+                  >
+                    <i /> {s.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="side-block">
+              <h4>Planning</h4>
+              <div className="row">
+                <CalendarDays size={16} className="muted" />
+                <input
+                  type="date"
+                  className="input grow"
+                  value={card.shootDate ?? ''}
+                  onChange={(e) => updateCard(card.id, { shootDate: e.target.value || undefined })}
+                />
+              </div>
+              <div className="row">
+                <select className="select grow" value={card.categoryId} onChange={(e) => updateCard(card.id, { categoryId: e.target.value })}>
+                  {CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.emoji} {c.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className={`btn icon${card.priority === 'high' ? ' primary' : ''}`}
+                  title="Prioritaire"
+                  onClick={() => updateCard(card.id, { priority: card.priority === 'high' ? 'normal' : 'high' })}
+                >
+                  <Flame size={16} />
+                </button>
+              </div>
+              <Tags card={card} />
+            </div>
+
+            <div className="side-block">
+              <h4>
+                Script <span style={{ marginLeft: 'auto' }}><Ring value={cardProgress(card)} size={18} /></span>
+              </h4>
+              <div className="row hint" style={{ justifyContent: 'space-between' }}>
+                <span>{words} mots</span>
+                <span>≈ {formatDuration(words, wpm)} à l’oral</span>
+              </div>
+            </div>
+
+            <Checklist card={card} />
+
+            {m && <MediaFields card={card} media={m} onChange={() => setPick({ kind: 'card' })} />}
+          </aside>
+        </div>
+      </motion.div>
+
+      <AnimatePresence>
+        {pick && (
+          <Modal onClose={() => setPick(null)} width={820}>
+            <div className="modal-head">
+              <h2>{pick.kind === 'card' ? 'Film ou série de la fiche' : 'Lier un titre à la section'}</h2>
+              <button className="btn ghost icon" onClick={() => setPick(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <MediaPicker
+                onPick={onPicked}
+                initialQuery={pick.kind === 'card' ? m?.title ?? '' : ''}
+                onOpenSettings={() => {
+                  setPick(null)
+                  onOpenSettings()
+                }}
+              />
+            </div>
+          </Modal>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  )
+}
+
+/* ---------------- Plan (réordonnable) ---------------- */
+function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: boolean; onGo: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: s.id })
+  const w = countWords(s.content)
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
+      <button className={`outline-item${active ? ' active' : ''}${isDragging ? ' dragging' : ''}`} onClick={onGo}>
+        <span className="grip" {...attributes} {...listeners} onClick={(e) => e.stopPropagation()}>
+          <GripVertical size={13} />
+        </span>
+        <span className={`dot${w >= 5 ? ' done' : ''}`} />
+        <span className="t" style={s.spoiler ? { color: 'var(--red)' } : undefined}>
+          {i + 1}. {s.title || 'Sans titre'}
+        </span>
+        <span className="w">{w || ''}</span>
+      </button>
+    </div>
+  )
+}
+
+function Outline({ card, active, onGo, onReorder }: { card: Card; active?: string; onGo: (id: string) => void; onReorder: (a: number, b: number) => void }) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+  const wpm = useStore((s) => s.settings.wpm)
+  const onEnd = ({ active: a, over }: DragEndEvent) => {
+    if (!over || a.id === over.id) return
+    onReorder(
+      card.sections.findIndex((s) => s.id === a.id),
+      card.sections.findIndex((s) => s.id === over.id),
+    )
+  }
+  const spoilers = card.sections.filter((s) => s.spoiler)
+  const spoilWords = spoilers.reduce((n, s) => n + countWords(s.content), 0)
+  const total = cardWords(card)
+  return (
+    <nav className="outline">
+      <h4>Plan</h4>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onEnd}>
+        <SortableContext items={card.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+          {card.sections.map((s, i) => (
+            <OutlineItem key={s.id} s={s} i={i} active={active === s.id} onGo={() => onGo(s.id)} />
+          ))}
+        </SortableContext>
+      </DndContext>
+      <div className="outline-total">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <span>Durée totale</span>
+          <b>{formatDuration(total, wpm)}</b>
+        </div>
+        {spoilers.length > 0 && (
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span>Sans spoilers</span>
+            <b>{formatDuration(total - spoilWords, wpm)}</b>
+          </div>
+        )}
+      </div>
+    </nav>
+  )
+}
+
+/* ---------------- Tags ---------------- */
+function Tags({ card }: { card: Card }) {
+  const update = useStore((s) => s.updateCard)
+  const [v, setV] = useState('')
+  const add = () => {
+    const t = v.trim().replace(/^#/, '')
+    if (t && !card.tags.includes(t)) update(card.id, { tags: [...card.tags, t] })
+    setV('')
+  }
+  return (
+    <div className="tags">
+      <AnimatePresence>
+        {card.tags.map((t) => (
+          <motion.span key={t} className="tag" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }}>
+            #{t}
+            <button onClick={() => update(card.id, { tags: card.tags.filter((x) => x !== t) })}>
+              <X size={12} />
+            </button>
+          </motion.span>
+        ))}
+      </AnimatePresence>
+      <input
+        className="tag-input"
+        placeholder="+ tag"
+        value={v}
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ',') && (e.preventDefault(), add())}
+        onBlur={add}
+      />
+    </div>
+  )
+}
+
+/* ---------------- Checklist ---------------- */
+function Checklist({ card }: { card: Card }) {
+  const update = useStore((s) => s.updateCard)
+  const set = (checklist: Card['checklist']) => update(card.id, { checklist })
+  const done = card.checklist.filter((c) => c.done).length
+  return (
+    <div className="side-block">
+      <h4>
+        Checklist tournage
+        {card.checklist.length > 0 && (
+          <span className="muted" style={{ marginLeft: 'auto', letterSpacing: 0 }}>
+            {done}/{card.checklist.length}
+          </span>
+        )}
+      </h4>
+      <div>
+        <AnimatePresence initial={false}>
+          {card.checklist.map((c) => (
+            <motion.div
+              key={c.id}
+              className={`check${c.done ? ' done' : ''}`}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+            >
+              <button className="box" onClick={() => set(card.checklist.map((x) => (x.id === c.id ? { ...x, done: !x.done } : x)))}>
+                {c.done && <Check size={12} strokeWidth={3} />}
+              </button>
+              <input className="txt" value={c.text} onChange={(e) => set(card.checklist.map((x) => (x.id === c.id ? { ...x, text: e.target.value } : x)))} />
+              <button className="btn ghost sm icon del" onClick={() => set(card.checklist.filter((x) => x.id !== c.id))}>
+                <X size={13} />
+              </button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+        <button className="btn ghost sm" style={{ marginTop: 4 }} onClick={() => set([...card.checklist, { id: uid(), text: 'Nouvel élément', done: false }])}>
+          <Plus size={14} /> Ajouter
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/* ---------------- Infos TMDB éditables ---------------- */
+function MediaFields({ card, media, onChange }: { card: Card; media: MediaInfo; onChange: () => void }) {
+  const update = useStore((s) => s.updateCard)
+  const [busy, setBusy] = useState(false)
+  const set = (patch: Partial<MediaInfo>) => update(card.id, { media: { ...media, ...patch } })
+  const num = (v: string) => (v === '' ? undefined : Number(v))
+  const list = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean)
+
+  const refresh = async () => {
+    if (!media.tmdbId) return
+    setBusy(true)
+    try {
+      update(card.id, { media: await getDetails(media.tmdbId, media.type) })
+      toast('🔄 Infos TMDB rafraîchies')
+    } catch (e) {
+      toast((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="side-block">
+      <h4>
+        Infos {media.type === 'tv' ? 'série' : 'film'}
+        <span className="row" style={{ marginLeft: 'auto', gap: 2 }}>
+          {media.tmdbId && (
+            <button className="btn ghost sm icon" title="Recharger depuis TMDB (écrase tes modifications)" onClick={refresh} disabled={busy}>
+              <RefreshCw size={13} className={busy ? 'spin' : ''} />
+            </button>
+          )}
+          <button className="btn ghost sm" onClick={onChange}>
+            Changer
+          </button>
+          <button className="btn ghost sm icon danger" title="Délier" onClick={() => update(card.id, { media: undefined })}>
+            <X size={13} />
+          </button>
+        </span>
+      </h4>
+      <div className="media-fields">
+        <div className="full">
+          <label>Titre</label>
+          <input className="input" value={media.title} onChange={(e) => set({ title: e.target.value })} />
+        </div>
+        <div>
+          <label>Type</label>
+          <select className="select input" value={media.type} onChange={(e) => set({ type: e.target.value as MediaInfo['type'] })}>
+            <option value="tv">Série</option>
+            <option value="movie">Film</option>
+          </select>
+        </div>
+        <div>
+          <label>Sortie</label>
+          <input className="input" type="date" value={media.releaseDate ?? ''} onChange={(e) => set({ releaseDate: e.target.value, year: e.target.value.slice(0, 4) })} />
+        </div>
+        {media.type === 'tv' ? (
+          <>
+            <div>
+              <label>Saisons</label>
+              <input className="input" type="number" min={0} value={media.seasons ?? ''} onChange={(e) => set({ seasons: num(e.target.value) })} />
+            </div>
+            <div>
+              <label>Épisodes</label>
+              <input className="input" type="number" min={0} value={media.episodes ?? ''} onChange={(e) => set({ episodes: num(e.target.value) })} />
+            </div>
+          </>
+        ) : null}
+        <div>
+          <label>Durée (min)</label>
+          <input className="input" type="number" min={0} value={media.runtime ?? ''} onChange={(e) => set({ runtime: num(e.target.value) })} />
+        </div>
+        <div>
+          <label>Note /10</label>
+          <input className="input" type="number" step={0.1} min={0} max={10} value={media.rating ?? ''} onChange={(e) => set({ rating: num(e.target.value) })} />
+        </div>
+        <div className="full">
+          <label>{media.type === 'tv' ? 'Chaîne / plateforme' : 'Studio'}</label>
+          <input className="input" value={media.network ?? ''} onChange={(e) => set({ network: e.target.value })} />
+        </div>
+        <div className="full">
+          <label>Genres</label>
+          <input className="input" value={media.genres?.join(', ') ?? ''} onChange={(e) => set({ genres: list(e.target.value) })} />
+        </div>
+        <div className="full">
+          <label>{media.type === 'tv' ? 'Créateurs' : 'Réalisation'}</label>
+          <input className="input" value={media.creators?.join(', ') ?? ''} onChange={(e) => set({ creators: list(e.target.value) })} />
+        </div>
+        <div className="full">
+          <label>Casting</label>
+          <input className="input" value={media.cast?.join(', ') ?? ''} onChange={(e) => set({ cast: list(e.target.value) })} />
+        </div>
+        <div className="full">
+          <label>Synopsis</label>
+          <textarea className="textarea" rows={5} value={media.overview ?? ''} onChange={(e) => set({ overview: e.target.value })} />
+        </div>
+        <div className="full">
+          <label>Affiche (URL)</label>
+          <input className="input" value={media.poster ?? ''} onChange={(e) => set({ poster: e.target.value || undefined })} />
+        </div>
+        <div className="full">
+          <label>Image de fond (URL)</label>
+          <input className="input" value={media.backdrop ?? ''} onChange={(e) => set({ backdrop: e.target.value || undefined })} />
+        </div>
+        {media.nextEpisode && (
+          <div className="full hint">
+            Prochain épisode : <b style={{ color: 'var(--amber)' }}>{formatDate(media.nextEpisode)}</b>
+          </div>
+        )}
+        {media.providers?.length ? (
+          <div className="full">
+            <label>Où le voir</label>
+            <div className="providers">
+              {media.providers.map((p) => (
+                <span key={p}>{p}</span>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {media.trailer && (
+          <div className="full">
+            <a className="btn sm" href={media.trailer} target="_blank" rel="noreferrer">
+              <Clapperboard size={14} /> Bande-annonce
+            </a>
+          </div>
+        )}
+        {media.overview && (
+          <div className="full">
+            <button
+              className="btn ghost sm"
+              onClick={() => {
+                const target = card.sections.find((s) => /synopsis/i.test(s.title)) ?? card.sections[0]
+                if (!target) return
+                useStore.getState().updateSection(card.id, target.id, { content: target.content + `<p>${media.overview}</p>` })
+                toast(<>Synopsis ajouté à « {target.title} »</>)
+              }}
+            >
+              <Plus size={13} /> Insérer le synopsis dans le script
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

@@ -1,0 +1,123 @@
+import { useRef, useState } from 'react'
+import { Download, ExternalLink, KeyRound, Upload, X } from 'lucide-react'
+import { useStore } from '../store'
+import { Modal, toast } from '../ui'
+import { searchMedia } from '../tmdb'
+import type { Card } from '../types'
+
+export function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const settings = useStore((s) => s.settings)
+  const update = useStore((s) => s.updateSettings)
+  const [key, setKey] = useState(settings.tmdbKey)
+  const [testing, setTesting] = useState(false)
+  const file = useRef<HTMLInputElement>(null)
+
+  const saveKey = async () => {
+    update({ tmdbKey: key.trim() })
+    if (!key.trim()) return
+    setTesting(true)
+    try {
+      await searchMedia('Dune')
+      toast('✅ Clé TMDB valide')
+    } catch (e) {
+      toast(`❌ ${(e as Error).message}`)
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify({ app: 'nextscenar', version: 1, cards: useStore.getState().cards }, null, 2)], {
+      type: 'application/json',
+    })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = `nextscenar-${new Date().toISOString().slice(0, 10)}.json`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  const importJson = async (f: File) => {
+    try {
+      const data = JSON.parse(await f.text())
+      const cards: Card[] = Array.isArray(data) ? data : data.cards
+      if (!Array.isArray(cards)) throw new Error()
+      useStore.getState().importCards(cards, false)
+      toast(`📥 ${cards.length} fiche(s) importée(s)`)
+    } catch {
+      toast('❌ Fichier invalide')
+    }
+  }
+
+  return (
+    <Modal onClose={onClose} width={620}>
+      <div className="modal-head">
+        <h2>Réglages</h2>
+        <button className="btn ghost icon" onClick={onClose}>
+          <X size={18} />
+        </button>
+      </div>
+      <div className="modal-body">
+        <div className="field">
+          <label>Clé API TMDB</label>
+          <div className="row">
+            <input
+              className="input grow"
+              type="password"
+              placeholder="Clé API v3 ou jeton de lecture v4"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && saveKey()}
+            />
+            <button className="btn primary" onClick={saveKey} disabled={testing}>
+              {testing ? <span className="spinner" /> : <KeyRound size={15} />} Enregistrer
+            </button>
+          </div>
+          <span className="hint">
+            Gratuite sur{' '}
+            <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer">
+              themoviedb.org <ExternalLink size={11} />
+            </a>
+            . Elle reste stockée uniquement dans ce navigateur.
+          </span>
+        </div>
+        <div className="row" style={{ gap: 12 }}>
+          <div className="field grow">
+            <label>Langue</label>
+            <select className="select" value={settings.language} onChange={(e) => update({ language: e.target.value })}>
+              <option value="fr-FR">Français</option>
+              <option value="en-US">English</option>
+            </select>
+          </div>
+          <div className="field grow">
+            <label>Région (plateformes)</label>
+            <select className="select" value={settings.region} onChange={(e) => update({ region: e.target.value })}>
+              {['FR', 'BE', 'CH', 'CA', 'US', 'GB'].map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="field">
+          <label>Débit de parole : {settings.wpm} mots / minute</label>
+          <input type="range" min={100} max={230} step={5} value={settings.wpm} onChange={(e) => update({ wpm: Number(e.target.value) })} />
+          <span className="hint">Sert à estimer la durée de tes vidéos (≈ 150-170 pour un débit YouTube classique).</span>
+        </div>
+        <div className="divider" />
+        <div className="field" style={{ marginTop: 14 }}>
+          <label>Sauvegarde</label>
+          <div className="row">
+            <button className="btn" onClick={exportJson}>
+              <Download size={15} /> Exporter (JSON)
+            </button>
+            <button className="btn" onClick={() => file.current?.click()}>
+              <Upload size={15} /> Importer
+            </button>
+            <input ref={file} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
+          </div>
+          <span className="hint">Les fiches sont enregistrées automatiquement dans ce navigateur (synchro Firebase prévue plus tard).</span>
+        </div>
+      </div>
+    </Modal>
+  )
+}
