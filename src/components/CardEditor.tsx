@@ -54,24 +54,60 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
     return () => window.removeEventListener('keydown', onKey)
   }, [pick])
 
-  // section active = celle visible en haut de la zone d'écriture
+  // section active = la dernière dont le haut a passé la ligne de lecture (30 % de la zone d'écriture)
+  // en bas de page : la dernière section ; pendant un saut depuis le plan : la section visée
+  const jump = useRef<string | null>(null)
   useEffect(() => {
     const root = scroller.current
     if (!root) return
-    const io = new IntersectionObserver(
-      (entries) => {
-        const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
-        if (vis[0]) setActive((vis[0].target as HTMLElement).dataset.section)
-      },
-      { root, rootMargin: '0px 0px -65% 0px' },
-    )
-    root.querySelectorAll('[data-section]').forEach((el) => io.observe(el))
-    return () => io.disconnect()
+    let frame = 0
+    let idle: ReturnType<typeof setTimeout> | undefined
+    const compute = () => {
+      frame = 0
+      const els = [...root.querySelectorAll<HTMLElement>('[data-section]')]
+      if (!els.length) return
+      if (jump.current) return setActive(jump.current)
+      const box = root.getBoundingClientRect()
+      const atBottom = root.scrollTop + root.clientHeight >= root.scrollHeight - 4
+      if (atBottom && root.scrollTop > 0) return setActive(els[els.length - 1].dataset.section)
+      const line = box.top + Math.min(root.clientHeight * 0.3, 240)
+      let current = els[0]
+      for (const el of els) {
+        if (el.getBoundingClientRect().top <= line) current = el
+        else break
+      }
+      setActive(current.dataset.section)
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(compute)
+      // fin du défilement (plus d'événement pendant 120 ms) : on libère le saut
+      clearTimeout(idle)
+      idle = setTimeout(() => {
+        if (jump.current) {
+          jump.current = null
+          compute()
+        }
+      }, 120)
+    }
+    root.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    compute()
+    return () => {
+      root.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      cancelAnimationFrame(frame)
+      clearTimeout(idle)
+    }
   }, [card.sections.length])
 
   const goTo = (id: string) => {
-    document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    jump.current = id
     setActive(id)
+    document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    // déjà à la bonne place : pas de défilement, donc pas de fin de défilement
+    setTimeout(() => {
+      if (jump.current === id) jump.current = null
+    }, 1200)
   }
 
   const onPicked = (media: MediaInfo) => {
@@ -311,9 +347,20 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
 function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: boolean; onGo: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: s.id })
   const w = countWords(s.content)
+  const btn = useRef<HTMLButtonElement>(null)
+  // garde la section active visible dans le plan (sans faire défiler le reste de la page)
+  useEffect(() => {
+    const el = btn.current
+    const list = el?.closest('.outline') as HTMLElement | null
+    if (!active || !el || !list) return
+    const r = el.getBoundingClientRect()
+    const l = list.getBoundingClientRect()
+    if (r.top < l.top + 40) list.scrollBy({ top: r.top - l.top - 40, behavior: 'smooth' })
+    else if (r.bottom > l.bottom - 40) list.scrollBy({ top: r.bottom - l.bottom + 40, behavior: 'smooth' })
+  }, [active])
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
-      <button className={`outline-item${active ? ' active' : ''}${isDragging ? ' dragging' : ''}`} onClick={onGo}>
+      <button ref={btn} className={`outline-item${active ? ' active' : ''}${isDragging ? ' dragging' : ''}`} onClick={onGo}>
         <span className="grip" {...attributes} {...listeners} onClick={(e) => e.stopPropagation()}>
           <GripVertical size={13} />
         </span>
