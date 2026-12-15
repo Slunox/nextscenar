@@ -740,6 +740,30 @@ input[type=range] { accent-color: var(--pink); }
   .toolbar { padding: 6px 8px 0; }
   .side { padding: 16px 14px calc(40px + env(safe-area-inset-bottom)); }
 
+  /* Fiche ouverte : trois onglets Script / Plan / Détails (le PC garde ses trois colonnes) */
+  .hero-facts > span:nth-child(n+3) { display: none; } /* le détail du film est dans l'onglet Détails */
+  .m-summary { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--muted); text-align: left; }
+  .m-summary i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+  .m-summary .m-flame { color: var(--pink); }
+  .m-tabs { flex: none; margin: 10px 12px 0; }
+  .m-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; font-size: 13.5px; }
+  .m-tabs .m-count { font-size: 11.5px; color: var(--faint); }
+  .m-tabs button.on .m-count { color: inherit; opacity: .7; }
+  .editor-grid[data-tab] { overscroll-behavior: contain; }
+  .editor-grid[data-tab="script"] .side,
+  .editor-grid[data-tab="plan"] .sections,
+  .editor-grid[data-tab="plan"] .side,
+  .editor-grid[data-tab="details"] .sections { display: none; }
+  .editor-grid[data-tab="plan"] .outline { display: block; border: 0; overflow: visible; padding: 14px 12px calc(30px + env(safe-area-inset-bottom)); }
+  .editor-grid[data-tab="plan"] .outline > h4 { display: none; }
+  .editor-grid[data-tab="plan"] .outline-item { min-height: 52px; padding-left: 4px; font-size: 15px; border-radius: 14px; }
+  .editor-grid[data-tab="plan"] .outline-item.active::before { left: 0; }
+  .editor-grid[data-tab="plan"] .outline-item .w { font-size: 12px; }
+  .editor-grid[data-tab="plan"] .outline-item .grip { opacity: 1; touch-action: none; padding: 10px 6px; margin: -10px 0; }
+  .editor-grid[data-tab="plan"] .add-section { margin-top: 10px; }
+  .editor-grid[data-tab="plan"] .outline-total { font-size: 13px; }
+  .editor-grid[data-tab="details"] .side { border-top: 0; }
+
   /* Prompteur : commandes sur deux lignes, sans l'aide clavier */
   .prompter-top { top: calc(10px + env(safe-area-inset-top)); left: 12px; right: 12px; gap: 10px; }
   .p-timer { font-size: 18px; }

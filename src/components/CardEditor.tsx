@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -12,7 +12,10 @@ import {
   Flame,
   GripVertical,
   ImagePlus,
+  ListOrdered,
   MonitorPlay,
+  PenLine,
+  SlidersHorizontal,
   Plus,
   RefreshCw,
   Star,
@@ -22,7 +25,8 @@ import {
   Clapperboard,
 } from 'lucide-react'
 import type { Card, MediaInfo, Section } from '../types'
-import { CATEGORIES, STATUSES, getCategory } from '../templates'
+import { CATEGORIES, STATUSES, getCategory, getStatus } from '../templates'
+import { useIsMobile } from '../useMobile'
 import { cardProgress, cardWords, countWords, formatDuration, stripHtml, uid, useStore } from '../store'
 import { formatDate, getDetails } from '../tmdb'
 import { Modal, Ring, burst, toast } from '../ui'
@@ -31,6 +35,7 @@ import { SectionBlock } from './SectionBlock'
 import { MediaPicker } from './MediaPicker'
 
 type PickTarget = { kind: 'card' } | { kind: 'section'; id: string } | null
+type MobileTab = 'script' | 'plan' | 'details'
 
 export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSettings: () => void }) {
   const close = () => useStore.getState().setOpenCard(null)
@@ -43,9 +48,25 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
   const [pick, setPick] = useState<PickTarget>(null)
   const [active, setActive] = useState<string | undefined>(card.sections[0]?.id)
   const scroller = useRef<HTMLDivElement>(null)
+  const grid = useRef<HTMLDivElement>(null)
   const cat = getCategory(card.categoryId)
   const m = card.media
   const words = cardWords(card)
+
+  // Téléphone : la fiche est découpée en trois onglets (Script / Plan / Détails).
+  // Chaque onglet garde sa propre position de défilement.
+  const mobile = useIsMobile()
+  const [tab, setTabState] = useState<MobileTab>('script')
+  const scrollPos = useRef<Partial<Record<MobileTab, number>>>({})
+  const setTab = (t: MobileTab) => {
+    if (t === tab) return
+    if (grid.current) scrollPos.current[tab] = grid.current.scrollTop
+    setTabState(t)
+  }
+  useLayoutEffect(() => {
+    if (grid.current) grid.current.scrollTop = scrollPos.current[tab] ?? 0
+  }, [tab])
+  const status = getStatus(card.status)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -59,13 +80,16 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
   // en bas de page : la dernière section ; pendant un saut depuis le plan : la section visée
   const jump = useRef<string | null>(null)
   useEffect(() => {
-    const root = scroller.current
-    if (!root) return
+    const list = scroller.current
+    // sur téléphone, c'est toute la fiche qui défile, pas la colonne des sections
+    const root = mobile ? grid.current : list
+    if (!list || !root) return
     let frame = 0
     let idle: ReturnType<typeof setTimeout> | undefined
     const compute = () => {
       frame = 0
-      const els = [...root.querySelectorAll<HTMLElement>('[data-section]')]
+      if (!list.offsetParent) return // onglet Plan ou Détails : sections masquées
+      const els = [...list.querySelectorAll<HTMLElement>('[data-section]')]
       if (!els.length) return
       if (jump.current) return setActive(jump.current)
       const box = root.getBoundingClientRect()
@@ -99,12 +123,22 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
       cancelAnimationFrame(frame)
       clearTimeout(idle)
     }
-  }, [card.sections.length])
+  }, [card.sections.length, mobile])
 
   const goTo = (id: string) => {
     jump.current = id
     setActive(id)
-    document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (mobile && tab !== 'script') {
+      // depuis l'onglet Plan : on revient au script, puis on saute à la section une fois affichée
+      setTab('script')
+      // position de mise en page (offsetTop) et non à l'écran : les sections qui réapparaissent
+      // sont encore en cours d'animation et fausseraient scrollIntoView
+      requestAnimationFrame(() => {
+        const el = document.getElementById(`sec-${id}`)
+        const g = grid.current
+        if (el && g) g.scrollTop = el.offsetTop - g.offsetTop - 8
+      })
+    } else document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     // déjà à la bonne place : pas de défilement, donc pas de fin de défilement
     setTimeout(() => {
       if (jump.current === id) jump.current = null
@@ -222,13 +256,35 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
                   </button>
                 )}
               </div>
+              {mobile && (
+                <button className="m-summary" style={{ ['--c' as string]: status.color }} onClick={() => setTab('details')}>
+                  <i /> {status.label}
+                  {card.shootDate && <> · {new Date(card.shootDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</>}
+                  {words > 0 && <> · ≈ {formatDuration(words, wpm)}</>}
+                  {card.priority === 'high' && <Flame size={13} className="m-flame" />}
+                </button>
+              )}
             </div>
           </div>
         </header>
 
-        <div className="editor-grid">
+        {mobile && (
+          <nav className="tabs m-tabs" aria-label="Parties de la fiche">
+            <button className={tab === 'script' ? 'on' : ''} aria-pressed={tab === 'script'} onClick={() => setTab('script')}>
+              <PenLine size={15} /> Script
+            </button>
+            <button className={tab === 'plan' ? 'on' : ''} aria-pressed={tab === 'plan'} onClick={() => setTab('plan')}>
+              <ListOrdered size={15} /> Plan <span className="m-count">{card.sections.length}</span>
+            </button>
+            <button className={tab === 'details' ? 'on' : ''} aria-pressed={tab === 'details'} onClick={() => setTab('details')}>
+              <SlidersHorizontal size={15} /> Détails
+            </button>
+          </nav>
+        )}
+
+        <div className="editor-grid" ref={grid} data-tab={mobile ? tab : undefined}>
           {/* ---------- Plan ---------- */}
-          <Outline card={card} active={active} onGo={goTo} onReorder={(a, b) => reorder(card.id, a, b)} />
+          <Outline card={card} active={active} onGo={goTo} onReorder={(a, b) => reorder(card.id, a, b)} onAdd={mobile ? () => addSection(card.id) : undefined} />
 
           {/* ---------- Sections ---------- */}
           <div className="sections" ref={scroller}>
@@ -375,7 +431,19 @@ function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: bo
   )
 }
 
-function Outline({ card, active, onGo, onReorder }: { card: Card; active?: string; onGo: (id: string) => void; onReorder: (a: number, b: number) => void }) {
+function Outline({
+  card,
+  active,
+  onGo,
+  onReorder,
+  onAdd,
+}: {
+  card: Card
+  active?: string
+  onGo: (id: string) => void
+  onReorder: (a: number, b: number) => void
+  onAdd?: () => void
+}) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
   const wpm = useStore((s) => s.settings.wpm)
   const onEnd = ({ active: a, over }: DragEndEvent) => {
@@ -398,6 +466,11 @@ function Outline({ card, active, onGo, onReorder }: { card: Card; active?: strin
           ))}
         </SortableContext>
       </DndContext>
+      {onAdd && (
+        <button className="add-section" onClick={onAdd}>
+          <Plus size={16} /> Ajouter une section
+        </button>
+      )}
       <div className="outline-total">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span>Durée totale</span>
