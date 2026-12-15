@@ -9,6 +9,7 @@ import { CardEditor } from './components/CardEditor'
 import { Prompter } from './components/Prompter'
 import { SettingsDialog } from './components/SettingsDialog'
 import { AccountMenu, AuthScreen } from './components/Account'
+import { UpdatePrompt } from './components/UpdatePrompt'
 import { cloudEnabled, useCloud } from './cloud'
 import { useTagFilter } from './tags'
 import { TagFilter } from './components/TagFilter'
@@ -206,6 +207,7 @@ export default function App() {
       <AnimatePresence>{prompterCard && <Prompter card={prompterCard} />}</AnimatePresence>
       <AnimatePresence>{gate && <AuthScreen />}</AnimatePresence>
       <Toasts />
+      <UpdatePrompt />
     </>
   )
 }
