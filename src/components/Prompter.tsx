@@ -169,9 +169,23 @@ export function Prompter({ card }: { card: Card }) {
     return () => clearTimeout(t)
   }, [count])
 
-  // répétition : Espace (ou un clic) passe à la section suivante ; après la dernière, c'est le bilan
+  // répétition : Espace (ou un clic) fait d'abord défiler une section trop longue pour l'écran,
+  // puis passe à la section suivante ; après la dernière, c'est le bilan
   const advance = () => {
     if (!rehearse || !playing) return toggle()
+    const el = scroller.current
+    const node = el?.querySelectorAll<HTMLElement>('[data-p]')[current]
+    if (el && node) {
+      const end = node.offsetTop + node.offsetHeight
+      // bas de la zone lisible (sous le fondu du bas)
+      const visible = el.scrollTop + el.clientHeight * 0.85
+      if (end > visible + 4) {
+        const target = Math.min(el.scrollTop + el.clientHeight * 0.5, end - el.clientHeight * 0.85)
+        el.scrollTo({ top: target, behavior: 'smooth' })
+        pos.current = target
+        return
+      }
+    }
     if (current >= sections.length - 1) finish()
     else jump(current + 1)
   }
@@ -421,7 +435,7 @@ export function Prompter({ card }: { card: Card }) {
             onClick={() => {
               restart()
               setRehearse(!rehearse)
-              toast(rehearse ? '▶️ Défilement automatique' : '⏱️ Répétition : lis à ton rythme, Espace pour passer à la section suivante')
+              toast(rehearse ? '▶️ Défilement automatique' : '⏱️ Répétition : lis à ton rythme, Espace pour avancer. Le bilan donne ton vrai temps par section')
             }}
           >
             <Timer size={17} />
@@ -433,7 +447,7 @@ export function Prompter({ card }: { card: Card }) {
       </div>
 
       <div className="p-help">
-        {rehearse ? 'Espace section suivante' : 'Espace lecture'} · ↑↓ vitesse · ←→ sections
+        {rehearse ? 'Espace avancer' : 'Espace lecture'} · ↑↓ vitesse · ←→ sections
         <br />+ − taille · M miroir · F plein écran · Échap quitter
         {remoteOn && (
           <>

@@ -1,11 +1,18 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { RefreshCw, X } from 'lucide-react'
+import { useEffect } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { useStore } from '../store'
+
+/** dans les premières secondes, rien n'est encore en cours : la mise à jour passe sans prévenir */
+const bootedAt = Date.now()
+const BOOT_MS = 15_000
 
 /**
  * Service worker de l'appli hors ligne.
- * Quand une nouvelle version est publiée, on le signale au lieu de recharger d'office
- * (on ne coupe pas quelqu'un en pleine écriture).
+ * Une nouvelle version s'installe d'elle-même quand ça ne dérange personne : à l'ouverture de
+ * l'appli, ou quand elle passe en arrière-plan sans fiche ni prompteur ouvert. Sinon (en pleine
+ * écriture, prompteur lancé), on le signale au lieu de couper la personne.
  */
 export function UpdatePrompt() {
   const {
@@ -20,6 +27,16 @@ export function UpdatePrompt() {
       document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check())
     },
   })
+
+  const busy = useStore((s) => !!s.openCardId || !!s.prompterCardId)
+  useEffect(() => {
+    if (!needRefresh) return
+    const apply = () => void updateServiceWorker(true)
+    if (!busy && Date.now() - bootedAt < BOOT_MS) return apply()
+    const onHide = () => document.visibilityState === 'hidden' && !busy && apply()
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [needRefresh, busy, updateServiceWorker])
 
   return (
     <AnimatePresence>
