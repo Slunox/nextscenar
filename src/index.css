@@ -872,3 +872,4 @@ button.sync-pill.local:hover { color: var(--text, #fff); border-color: var(--lin
 .history-body h4 { margin: 14px 0 4px; font-family: var(--display); font-size: 14px; color: var(--muted); }
 .history-body p { margin: 0 0 6px; }
 @media (max-width: 760px) { .history { grid-template-columns: 1fr; grid-template-rows: 150px 1fr; height: 70vh; padding: 0 14px 14px; } }
+.screen-loading { display: grid; place-items: center; min-height: 300px; }

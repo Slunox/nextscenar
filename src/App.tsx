@@ -1,13 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, Plus, Search, Settings, Sparkles } from 'lucide-react'
 import { Logo } from './components/Logo'
 import { Board } from './components/Board'
-import { CalendarView } from './components/CalendarView'
 import { NewCardDialog } from './components/NewCardDialog'
-import { CardEditor } from './components/CardEditor'
-import { Prompter } from './components/Prompter'
-import { SettingsDialog } from './components/SettingsDialog'
 import { AccountMenu, AuthScreen } from './components/Account'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { remindBackup } from './backup'
@@ -17,7 +13,37 @@ import { TagFilter } from './components/TagFilter'
 import { CATEGORIES, STATUSES } from './templates'
 import { cardWords, formatDuration, stripHtml, useStore } from './store'
 import { Toasts } from './ui'
-import type { StatusId } from './types'
+import type { Card, StatusId } from './types'
+
+// écrans lourds chargés à la demande (l'éditeur embarque TipTap) : le tableau s'affiche plus vite
+const loadEditor = () => import('./components/CardEditor')
+const loadCalendar = () => import('./components/CalendarView')
+const loadPrompter = () => import('./components/Prompter')
+const CardEditor = lazy(() => loadEditor().then((m) => ({ default: m.CardEditor })))
+const CalendarView = lazy(() => loadCalendar().then((m) => ({ default: m.CalendarView })))
+const Prompter = lazy(() => loadPrompter().then((m) => ({ default: m.Prompter })))
+const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })))
+
+/** Une fois le tableau affiché, on précharge les écrans pour qu'ils s'ouvrent sans attendre */
+function preloadScreens() {
+  const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500))
+  idle(() => {
+    void loadEditor()
+    void loadCalendar()
+    void loadPrompter()
+  })
+}
+
+/** Texte de recherche d'une fiche, calculé une fois par version de la fiche */
+const searchText = new WeakMap<Card, string>()
+function haystack(c: Card) {
+  let s = searchText.get(c)
+  if (s === undefined) {
+    s = [c.title, c.media?.title ?? '', c.tags.join(' '), ...c.sections.map((x) => stripHtml(x.content))].join('\n').toLowerCase()
+    searchText.set(c, s)
+  }
+  return s
+}
 
 export default function App() {
   const cards = useStore((s) => s.cards)
@@ -31,6 +57,7 @@ export default function App() {
   const [settings, setSettings] = useState(false)
   const [view, setView] = useState<'board' | 'calendar'>(() => (localStorage.getItem('nextscenar-view') === 'calendar' ? 'calendar' : 'board'))
   useEffect(() => localStorage.setItem('nextscenar-view', view), [view])
+  useEffect(preloadScreens, [])
   const searchRef = useRef<HTMLInputElement>(null)
   const cloudUser = useCloud((s) => s.user)
   const cloudReady = useCloud((s) => s.ready)
@@ -44,19 +71,12 @@ export default function App() {
     return () => clearTimeout(t)
   }, [gate])
 
+  // la saisie reste fluide : la liste suit juste après, en tâche de fond
+  const deferredQuery = useDeferredValue(query)
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    return cards.filter(
-      (c) =>
-        (!cat || c.categoryId === cat) &&
-        (!tag || c.tags.includes(tag)) &&
-        (!q ||
-          c.title.toLowerCase().includes(q) ||
-          c.media?.title.toLowerCase().includes(q) ||
-          c.tags.some((t) => t.toLowerCase().includes(q)) ||
-          c.sections.some((s) => stripHtml(s.content).toLowerCase().includes(q))),
-    )
-  }, [cards, query, cat, tag])
+    const q = deferredQuery.trim().toLowerCase()
+    return cards.filter((c) => (!cat || c.categoryId === cat) && (!tag || c.tags.includes(tag)) && (!q || haystack(c).includes(q)))
+  }, [cards, deferredQuery, cat, tag])
 
   const openCard = cards.find((c) => c.id === openId)
   const prompterCard = cards.find((c) => c.id === prompterId)
@@ -194,7 +214,13 @@ export default function App() {
           </div>
         </div>
 
-        {view === 'board' ? <Board cards={filtered} onAdd={(s) => setNewIn(s)} /> : <CalendarView cards={filtered} />}
+        {view === 'board' ? (
+          <Board cards={filtered} onAdd={(s) => setNewIn(s)} />
+        ) : (
+          <Suspense fallback={<div className="screen-loading"><span className="spinner" /></div>}>
+            <CalendarView cards={filtered} />
+          </Suspense>
+        )}
       </div>
 
       <AnimatePresence>
@@ -209,9 +235,27 @@ export default function App() {
           />
         )}
       </AnimatePresence>
-      <AnimatePresence>{openCard && <CardEditor key={openCard.id} card={openCard} onOpenSettings={() => setSettings(true)} />}</AnimatePresence>
-      <AnimatePresence>{settings && <SettingsDialog onClose={() => setSettings(false)} />}</AnimatePresence>
-      <AnimatePresence>{prompterCard && <Prompter card={prompterCard} />}</AnimatePresence>
+      <AnimatePresence>
+        {openCard && (
+          <Suspense key={openCard.id} fallback={null}>
+            <CardEditor card={openCard} onOpenSettings={() => setSettings(true)} />
+          </Suspense>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {settings && (
+          <Suspense key="settings" fallback={null}>
+            <SettingsDialog onClose={() => setSettings(false)} />
+          </Suspense>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {prompterCard && (
+          <Suspense key="prompter" fallback={null}>
+            <Prompter card={prompterCard} />
+          </Suspense>
+        )}
+      </AnimatePresence>
       <AnimatePresence>{gate && <AuthScreen />}</AnimatePresence>
       <Toasts />
       <UpdatePrompt />

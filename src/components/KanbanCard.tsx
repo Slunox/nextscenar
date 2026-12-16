@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { CalendarDays, Clock, Flame, GitMerge, ListChecks, Play, Tv, Film } from 'lucide-react'
@@ -8,7 +9,8 @@ import { Ring } from '../ui'
 import { TagPill } from '../tags'
 import { hasConflict } from '../merge'
 
-export function CardView({ card, overlay = false, ghost = false }: { card: Card; overlay?: boolean; ghost?: boolean }) {
+/** Mémorisée : une carte qui n'a pas changé n'est pas redessinée quand la liste bouge */
+export const CardView = memo(function CardView({ card, overlay = false, ghost = false }: { card: Card; overlay?: boolean; ghost?: boolean }) {
   const cat = getCategory(card.categoryId)
   const wpm = useStore((s) => s.settings.wpm)
   const setPrompter = useStore((s) => s.setPrompter)
@@ -98,7 +100,7 @@ export function CardView({ card, overlay = false, ghost = false }: { card: Card;
       </div>
     </div>
   )
-}
+})
 
 export function SortableCard({ card }: { card: Card }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
