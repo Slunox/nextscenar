@@ -8,6 +8,12 @@
  *  - chaque modification locale est envoyée (regroupée, avec un léger délai) ;
  *  - chaque instantané distant est fusionné (la version la plus récente gagne,
  *    une fiche en cours d'envoi garde toujours sa version locale).
+ *
+ * Conflits (deux appareils modifient la même fiche, l'un hors ligne) :
+ *  - les modifications en attente sont gardées dans localStorage avec la version du serveur
+ *    sur laquelle elles reposent (« base ») — pas dans la file d'écriture de Firestore ;
+ *  - l'envoi se fait par transaction : si le serveur a changé depuis la base, on fusionne
+ *    les trois versions (src/merge.ts) au lieu d'écraser l'autre appareil.
  */
 import { initializeApp } from 'firebase/app'
 import {
@@ -25,16 +31,17 @@ import {
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
+  runTransaction,
   persistentMultipleTabManager,
   memoryLocalCache,
   setDoc,
-  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore'
 import { firebaseConfig, forgetProfile, leaveLocal, rememberProfile, useCloud } from './cloud'
 import { useStore, type Settings } from './store'
 import { toast } from './ui'
 import type { Card } from './types'
+import { mergeCards, same } from './merge'
 
 const app = initializeApp(firebaseConfig)
 const auth = getAuth(app)
@@ -55,7 +62,9 @@ const READY_TIMEOUT = 8000
 let readyTimer: ReturnType<typeof setTimeout> | null = null
 
 const OWNER_KEY = 'nextscenar-owner'
+const PENDING_KEY = 'nextscenar-pending'
 const DELAY = 700
+const RETRY = 15000
 
 let unsubs: Unsubscribe[] = []
 let stopStore: (() => void) | null = null
@@ -64,6 +73,9 @@ let applying = false
 let user: User | null = null
 const dirty = new Set<string>()
 const deleted = new Set<string>()
+/** version du serveur sur laquelle repose chaque fiche modifiée (null : fiche jamais envoyée) */
+const bases = new Map<string, Card | null>()
+let flushing: Promise<void> | null = null
 const ranks = new Map<string, number>()
 let settingsDirty = false
 let firstSnapshot = true
@@ -101,7 +113,10 @@ export function start() {
       })
     }, READY_TIMEOUT)
   })
-  window.addEventListener('online', () => useCloud.getState().status === 'offline' && setCloud({ status: 'saved' }))
+  window.addEventListener('online', () => {
+    if (dirty.size || deleted.size || settingsDirty) schedule()
+    else if (useCloud.getState().status === 'offline') setCloud({ status: 'saved' })
+  })
   window.addEventListener('offline', () => setCloud({ status: 'offline' }))
   // en quittant la page : on confie tout de suite les écritures en attente à Firestore (cache local)
   const flushNow = () => (dirty.size || deleted.size || settingsDirty) && void flush()
@@ -138,7 +153,13 @@ export async function signIn() {
 
 export async function signOut() {
   await flush()
+  if (dirty.size || deleted.size) {
+    const ok = confirm('Certaines modifications ne sont pas encore envoyées (hors ligne ?). Se déconnecter quand même et les perdre ?')
+    if (!ok) return
+  }
+  localStorage.removeItem(PENDING_KEY)
   await fbSignOut(auth)
+  void import('./history').then((h) => h.clearHistory())
   // on ne laisse pas les fiches d'un compte dans le navigateur après déconnexion
   localStorage.removeItem(OWNER_KEY)
   forgetProfile()
@@ -158,9 +179,35 @@ function stop() {
   timer = null
   dirty.clear()
   deleted.clear()
+  bases.clear()
   ranks.clear()
   settingsDirty = false
   firstSnapshot = true
+}
+
+/* ---------------- Modifications en attente (survivent à un rechargement hors ligne) ---------------- */
+
+function savePending() {
+  if (!user) return
+  if (!dirty.size && !deleted.size) return localStorage.removeItem(PENDING_KEY)
+  const data = { uid: user.uid, dirty: [...dirty], deleted: [...deleted], bases: Object.fromEntries([...bases].filter(([id]) => dirty.has(id))) }
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify(data))
+  } catch (e) {
+    console.warn('[NextScenar] modifications en attente non sauvegardées', e)
+  }
+}
+
+function loadPending(uid: string) {
+  try {
+    const p = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as { uid: string; dirty: string[]; deleted: string[]; bases: Record<string, Card | null> } | null
+    if (!p || p.uid !== uid) return
+    p.dirty.forEach((id) => dirty.add(id))
+    p.deleted.forEach((id) => deleted.add(id))
+    Object.entries(p.bases).forEach(([id, b]) => bases.set(id, b))
+  } catch {
+    /* rien à reprendre */
+  }
 }
 
 function begin(uid: string) {
@@ -174,9 +221,13 @@ function begin(uid: string) {
   } else if (!owner && local.length) {
     // fiches créées avant la connexion : on les envoie dans le compte
     // (les réglages du compte, eux, l'emportent sur ceux du navigateur)
-    local.forEach((c) => dirty.add(c.id))
+    local.forEach((c) => {
+      dirty.add(c.id)
+      bases.set(c.id, null)
+    })
     toast(`☁️ ${local.length} fiche${local.length > 1 ? 's' : ''} locale${local.length > 1 ? 's' : ''} ajoutée${local.length > 1 ? 's' : ''} à ton compte`)
   }
+  if (owner === uid) loadPending(uid)
   localStorage.setItem(OWNER_KEY, uid)
 
   const userDoc = doc(db, 'users', uid)
@@ -213,12 +264,20 @@ function begin(uid: string) {
     if (applying) return
     if (state.cards !== prev.cards) {
       const before = new Map(prev.cards.map((c) => [c.id, c]))
-      state.cards.forEach((c) => before.get(c.id) !== c && dirty.add(c.id))
+      state.cards.forEach((c) => {
+        const old = before.get(c.id)
+        if (old === c) return
+        // première modification depuis le dernier envoi : on retient la version d'avant comme base
+        if (!dirty.has(c.id)) bases.set(c.id, old && !deleted.has(c.id) ? old : null)
+        dirty.add(c.id)
+        deleted.delete(c.id)
+      })
       const now = new Set(state.cards.map((c) => c.id))
       prev.cards.forEach((c) => {
         if (!now.has(c.id)) {
           deleted.add(c.id)
           dirty.delete(c.id)
+          bases.delete(c.id)
         }
       })
       schedule()
@@ -275,54 +334,142 @@ function applyRemoteCards(docs: (Card & { rank?: number })[]) {
 
 const sameCard = (a: Card, b: Card) => a.updatedAt === b.updatedAt && JSON.stringify(a) === JSON.stringify(b)
 
-function schedule() {
+function schedule(delay = DELAY) {
   if (timer) clearTimeout(timer)
-  if (navigator.onLine) setCloud({ status: 'saving' })
-  timer = setTimeout(() => void flush(), DELAY)
+  savePending()
+  if (!navigator.onLine) return setCloud({ status: 'offline' })
+  setCloud({ status: 'saving' })
+  timer = setTimeout(() => void flush(), delay)
 }
 
-async function flush() {
+/** Une seule synchro à la fois ; celle d'après reprend ce qui a changé entre-temps */
+async function flush(): Promise<void> {
   if (timer) clearTimeout(timer)
   timer = null
+  if (flushing) {
+    await flushing
+    if (dirty.size || deleted.size || settingsDirty) return flush()
+    return
+  }
+  flushing = send().finally(() => (flushing = null))
+  return flushing
+}
+
+const strip = (d: Card & { rank?: number }): Card => {
+  const { rank: _rank, ...card } = d
+  void _rank
+  return card
+}
+const clean = <T>(x: T): T => JSON.parse(JSON.stringify(x))
+
+async function send() {
   if (!user) return
   const uid = user.uid
+  // hors ligne : tout reste en attente (localStorage) jusqu'au retour du réseau
+  if (!navigator.onLine) {
+    savePending()
+    return setCloud({ status: 'offline' })
+  }
   const cards = useStore.getState().cards
-  const batch = writeBatch(db)
-  let n = 0
-
-  cards.forEach((c, i) => {
-    if (dirty.has(c.id) || ranks.get(c.id) !== i) {
-      batch.set(doc(db, 'users', uid, 'cards', c.id), JSON.parse(JSON.stringify({ ...c, rank: i })))
-      ranks.set(c.id, i)
-      n++
-    }
-  })
-  deleted.forEach((id) => {
-    batch.delete(doc(db, 'users', uid, 'cards', id))
-    ranks.delete(id)
-    n++
-  })
+  const index = new Map(cards.map((c, i) => [c.id, i]))
+  const toSend = cards.filter((c, i) => dirty.has(c.id) || ranks.get(c.id) !== i)
+  const toDelete = [...deleted]
   const sendSettings = settingsDirty
-  const sent = { dirty: [...dirty], deleted: [...deleted] }
-  dirty.clear()
-  deleted.clear()
+  const sentDirty = new Set(dirty)
+  const sentCards = new Map(toSend.filter((c) => sentDirty.has(c.id)).map((c) => [c.id, c]))
   settingsDirty = false
 
   try {
-    const writes: Promise<unknown>[] = []
-    if (n) writes.push(batch.commit())
-    if (sendSettings) writes.push(setDoc(doc(db, 'users', uid), { settings: useStore.getState().settings, updatedAt: Date.now() }, { merge: true }))
-    // hors ligne, Firestore garde les écritures et les enverra au retour du réseau
-    if (!navigator.onLine) return setCloud({ status: 'offline' })
-    await Promise.all(writes)
-    if (!dirty.size && !deleted.size && !settingsDirty) setCloud({ status: 'saved' })
+    const resolved = new Map<string, Card>()
+    let merges = 0
+    if (toSend.length || toDelete.length) {
+      await runTransaction(db, async (tx) => {
+        resolved.clear()
+        merges = 0
+        const refs = toSend.map((c) => doc(db, 'users', uid, 'cards', c.id))
+        const snaps = await Promise.all(refs.map((r) => (sentDirty.has(r.id) ? tx.get(r) : Promise.resolve(null))))
+        toSend.forEach((local, k) => {
+          let card = local
+          const snap = snaps[k]
+          if (snap?.exists() && sentDirty.has(local.id)) {
+            const server = clean(strip(snap.data() as Card & { rank?: number }))
+            const base = bases.get(local.id) ?? null
+            // le serveur a bougé depuis notre base : un autre appareil a écrit entre-temps
+            if (!same(server, base ? clean(base) : null) && !same(server, clean(local))) {
+              card = mergeCards(base ? clean(base) : null, clean(local), server)
+              merges++
+            }
+          }
+          resolved.set(local.id, card)
+          tx.set(refs[k], clean({ ...card, rank: index.get(local.id) ?? 0 }))
+        })
+        toDelete.forEach((id) => tx.delete(doc(db, 'users', uid, 'cards', id)))
+      })
+    }
+    // envoyé : la base de chaque fiche devient la version du serveur
+    toSend.forEach((c) => ranks.set(c.id, index.get(c.id) ?? 0))
+    toDelete.forEach((id) => {
+      deleted.delete(id)
+      ranks.delete(id)
+    })
+    applyResolved(resolved, sentCards)
+    if (merges) toast(`🔀 ${merges} fiche${merges > 1 ? 's' : ''} modifiée${merges > 1 ? 's' : ''} sur un autre appareil : versions fusionnées`, undefined, 6000)
+
+    if (sendSettings) {
+      try {
+        await setDoc(doc(db, 'users', uid), { settings: useStore.getState().settings, updatedAt: Date.now() }, { merge: true })
+      } catch (e) {
+        settingsDirty = true
+        throw e
+      }
+    }
+    savePending()
+    if (dirty.size || deleted.size || settingsDirty) schedule()
+    else setCloud({ status: 'saved', error: undefined })
   } catch (err) {
-    // on retentera au prochain changement
-    sent.dirty.forEach((id) => dirty.add(id))
-    sent.deleted.forEach((id) => deleted.add(id))
     settingsDirty ||= sendSettings
+    savePending()
+    const code = (err as { code?: string }).code
+    // réseau capricieux : on réessaie un peu plus tard, sans alarmer
+    if (!navigator.onLine || code === 'unavailable' || code === 'deadline-exceeded' || code === 'aborted') {
+      setCloud({ status: navigator.onLine ? 'saving' : 'offline' })
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => void flush(), RETRY)
+      return
+    }
     fail(err)
   }
+}
+
+/**
+ * Après l'envoi : chaque fiche envoyée prend la version écrite sur le serveur (fusion comprise),
+ * sans perdre ce qui a été tapé pendant l'envoi.
+ */
+function applyResolved(resolved: Map<string, Card>, sent: Map<string, Card>) {
+  const current = useStore.getState().cards
+  let changed = false
+  const cards = current.map((c) => {
+    const out = resolved.get(c.id)
+    const sentVersion = sent.get(c.id)
+    if (!out || !sentVersion) return c
+    if (c === sentVersion) {
+      // rien tapé depuis : la fiche est à jour
+      dirty.delete(c.id)
+      bases.delete(c.id)
+      if (out === c) return c
+      changed = true
+      return out
+    }
+    // tapé pendant l'envoi : la saisie reste en attente, par-dessus la version envoyée
+    bases.set(c.id, out)
+    if (out === sentVersion) return c
+    changed = true
+    return mergeCards(clean(sentVersion), clean(c), clean(out))
+  })
+  if (!changed) return
+  applying = true
+  useStore.setState({ cards })
+  applying = false
 }
 
 function fail(err: unknown) {

@@ -11,6 +11,7 @@ import {
   Film,
   Flame,
   GripVertical,
+  History,
   ImagePlus,
   ListOrdered,
   MonitorPlay,
@@ -33,6 +34,7 @@ import { Modal, Ring, burst, toast } from '../ui'
 import { normalizeTag, tagHue, useAllTags } from '../tags'
 import { SectionBlock } from './SectionBlock'
 import { MediaPicker } from './MediaPicker'
+import { HistoryDialog } from './HistoryDialog'
 
 type PickTarget = { kind: 'card' } | { kind: 'section'; id: string } | null
 type MobileTab = 'script' | 'plan' | 'details'
@@ -46,6 +48,8 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
   const setPrompter = useStore((s) => s.setPrompter)
   const wpm = useStore((s) => s.settings.wpm)
   const [pick, setPick] = useState<PickTarget>(null)
+  // chaque ouverture recharge la liste (nouvelle clé)
+  const [history, setHistory] = useState(0)
   const [active, setActive] = useState<string | undefined>(card.sections[0]?.id)
   const scroller = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
@@ -197,6 +201,9 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
             <div className="row" style={{ marginLeft: 'auto', gap: 6 }}>
               <button className="btn ghost sm" onClick={exportMd} title="Copier le script en Markdown">
                 <ClipboardCopy size={14} /> <span className="lbl">Copier</span>
+              </button>
+              <button className="btn ghost sm" title="Historique des versions" onClick={() => setHistory(Date.now())}>
+                <History size={14} />
               </button>
               <button
                 className="btn ghost sm"
@@ -396,6 +403,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
           </Modal>
         )}
       </AnimatePresence>
+      <AnimatePresence>{!!history && <HistoryDialog key={history} card={card} onClose={() => setHistory(0)} />}</AnimatePresence>
     </motion.div>
   )
 }

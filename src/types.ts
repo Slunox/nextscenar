@@ -44,6 +44,8 @@ export interface Section {
   media?: MediaInfo
   mediaSlot?: boolean
   collapsed?: boolean
+  /** texte écrit en parallèle sur un autre appareil, en attente d'un choix */
+  conflict?: { content: string; at: number }
 }
 
 export interface ChecklistItem {
@@ -63,6 +65,8 @@ export interface Card {
   tags: string[]
   shootDate?: string
   priority?: 'low' | 'normal' | 'high'
+  /** durée visée pour la vidéo, en minutes */
+  targetMinutes?: number
   createdAt: number
   updatedAt: number
 }

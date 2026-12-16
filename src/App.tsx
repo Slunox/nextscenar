@@ -10,6 +10,7 @@ import { Prompter } from './components/Prompter'
 import { SettingsDialog } from './components/SettingsDialog'
 import { AccountMenu, AuthScreen } from './components/Account'
 import { UpdatePrompt } from './components/UpdatePrompt'
+import { remindBackup } from './backup'
 import { cloudEnabled, useCloud } from './cloud'
 import { useTagFilter } from './tags'
 import { TagFilter } from './components/TagFilter'
@@ -36,6 +37,12 @@ export default function App() {
   // avec Firebase : écran de connexion tant qu'on n'est pas connecté et synchronisé
   const localMode = useCloud((s) => s.local)
   const gate = cloudEnabled && !localMode && (!cloudUser || !cloudReady)
+  // rappel de sauvegarde, une fois le studio ouvert
+  useEffect(() => {
+    if (gate) return
+    const t = setTimeout(remindBackup, 4000)
+    return () => clearTimeout(t)
+  }, [gate])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()

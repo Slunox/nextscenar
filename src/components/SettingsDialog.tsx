@@ -5,6 +5,7 @@ import { cloudEnabled } from '../cloud'
 import { Modal, toast } from '../ui'
 import { searchMedia } from '../tmdb'
 import type { Card } from '../types'
+import { backupLabel, exportBackup } from '../backup'
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const settings = useStore((s) => s.settings)
@@ -27,15 +28,10 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
+  const [backupInfo, setBackupInfo] = useState(backupLabel)
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ app: 'nextscenar', version: 1, cards: useStore.getState().cards }, null, 2)], {
-      type: 'application/json',
-    })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `nextscenar-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    exportBackup()
+    setBackupInfo(backupLabel())
   }
 
   const importJson = async (f: File) => {
@@ -116,6 +112,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             </button>
             <input ref={file} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
           </div>
+          <span className="hint">{backupInfo}.</span>
           <span className="hint">{cloudEnabled ? 'Les fiches importées sont ajoutées à ton compte et synchronisées.' : 'Les fiches sont enregistrées automatiquement dans ce navigateur.'}</span>
         </div>
       </div>

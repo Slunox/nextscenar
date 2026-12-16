@@ -25,6 +25,7 @@ import {
 import { motion } from 'motion/react'
 import type { Section } from '../types'
 import { countWords, formatDuration, useStore } from '../store'
+import { ConflictBanner } from './ConflictBanner'
 
 export function SectionBlock({
   cardId,
@@ -145,6 +146,7 @@ export function SectionBlock({
           </button>
         </div>
       </div>
+      <ConflictBanner cardId={cardId} section={section} />
       {section.hint && <div className="section-hint">{section.hint}</div>}
 
       {(m || section.mediaSlot) && (

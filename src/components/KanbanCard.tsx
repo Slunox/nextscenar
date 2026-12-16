@@ -1,11 +1,12 @@
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { CalendarDays, Clock, Flame, ListChecks, Play, Tv, Film } from 'lucide-react'
+import { CalendarDays, Clock, Flame, GitMerge, ListChecks, Play, Tv, Film } from 'lucide-react'
 import type { Card } from '../types'
 import { getCategory } from '../templates'
 import { cardProgress, cardWords, formatDuration, useStore } from '../store'
 import { Ring } from '../ui'
 import { TagPill } from '../tags'
+import { hasConflict } from '../merge'
 
 export function CardView({ card, overlay = false, ghost = false }: { card: Card; overlay?: boolean; ghost?: boolean }) {
   const cat = getCategory(card.categoryId)
@@ -58,7 +59,9 @@ export function CardView({ card, overlay = false, ghost = false }: { card: Card;
             </span>
           )}
         </div>
-        <h3 className="kcard-title">{card.title}</h3>
+        <h3 className="kcard-title">
+          {hasConflict(card) && <GitMerge size={14} className="kcard-conflict" aria-label="Deux versions à départager" />} {card.title}
+        </h3>
         {sub && <div className="kcard-sub">{sub}</div>}
         {card.tags.length > 0 && (
           <div className="kcard-tags">
