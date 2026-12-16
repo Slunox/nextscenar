@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { AnimatePresence, motion } from 'motion/react'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 
 interface Toast {
   id: number
@@ -99,8 +99,25 @@ export function Switch({ on, onChange }: { on: boolean; onChange: (v: boolean) =
 }
 
 export function Modal({ children, onClose, width }: { children: ReactNode; onClose: () => void; width?: number }) {
+  // Échap ferme la fenêtre du dessus, sans fermer aussi ce qu'il y a derrière (la fiche ouverte…)
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const scrims = document.querySelectorAll('.scrim')
+      if (scrims[scrims.length - 1] !== ref.current) return
+      e.preventDefault()
+      e.stopPropagation()
+      close.current()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
+  const ref = useRef<HTMLDivElement>(null)
   return (
     <motion.div
+      ref={ref}
       className="scrim"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}

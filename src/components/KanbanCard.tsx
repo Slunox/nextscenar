@@ -81,6 +81,7 @@ export const CardView = memo(function CardView({ card, overlay = false, ghost = 
           )}
           <span title={`${words} mots`}>
             <Clock size={12} /> {words ? formatDuration(words, wpm) : '—'}
+            {card.targetMinutes ? <span className="faint"> / {String(card.targetMinutes).replace('.', ',')} min</span> : null}
           </span>
           {card.checklist.length > 0 && (
             <span title="Checklist">

@@ -107,7 +107,7 @@ export function mergeCards(base: Card | null, local: Card, remote: Card, now = D
   const tie = local.updatedAt >= remote.updatedAt ? 'local' : 'remote'
   const b = base ?? ({ sections: [], checklist: [], tags: [] } as unknown as Card)
   const card: Card = { ...local }
-  for (const k of ['title', 'categoryId', 'status', 'media', 'shootDate', 'priority', 'targetMinutes'] as const) {
+  for (const k of ['title', 'categoryId', 'status', 'media', 'shootDate', 'priority', 'targetMinutes', 'publishedAt'] as const) {
     ;(card as unknown as Record<string, unknown>)[k] = pick(b[k], local[k], remote[k], tie)
   }
   card.tags = mergeSet(b.tags ?? [], local.tags ?? [], remote.tags ?? [])

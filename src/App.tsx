@@ -1,14 +1,16 @@
 import { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, Download, Moon, Plus, Search, Settings, Sparkles, Sun } from 'lucide-react'
+import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, BarChart3, Download, Moon, Plus, Search, Settings, Sparkles, Sun } from 'lucide-react'
 import { Logo } from './components/Logo'
 import { Board } from './components/Board'
 import { NewCardDialog } from './components/NewCardDialog'
 import { AccountMenu, AuthScreen } from './components/Account'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { exportBackup, remindBackup } from './backup'
+import { startReminders } from './reminders'
 import { CommandPalette, type Command } from './components/CommandPalette'
 import { Welcome } from './components/Welcome'
+import { RemoteControl } from './components/RemoteControl'
 import { applyTheme, resolveTheme } from './theme'
 import { cloudEnabled, useCloud } from './cloud'
 import { useTagFilter } from './tags'
@@ -25,6 +27,7 @@ const loadPrompter = () => import('./components/Prompter')
 const CardEditor = lazy(() => loadEditor().then((m) => ({ default: m.CardEditor })))
 const CalendarView = lazy(() => loadCalendar().then((m) => ({ default: m.CalendarView })))
 const Prompter = lazy(() => loadPrompter().then((m) => ({ default: m.Prompter })))
+const StatsDialog = lazy(() => import('./components/StatsDialog'))
 const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })))
 
 /** Une fois le tableau affiché, on précharge les écrans pour qu'ils s'ouvrent sans attendre */
@@ -60,6 +63,7 @@ export default function App() {
   const [settings, setSettings] = useState(false)
   // 0 : fermée ; sinon une clé neuve à chaque ouverture (jamais l'ancienne palette en train de se fermer)
   const [palette, setPalette] = useState(0)
+  const [stats, setStats] = useState(false)
   const [view, setView] = useState<'board' | 'calendar'>(() => (localStorage.getItem('nextscenar-view') === 'calendar' ? 'calendar' : 'board'))
   useEffect(() => localStorage.setItem('nextscenar-view', view), [view])
   useEffect(preloadScreens, [])
@@ -75,7 +79,9 @@ export default function App() {
   useEffect(() => {
     if (gate) return
     const t = setTimeout(remindBackup, 4000)
-    return () => clearTimeout(t)
+    // rappels de tournage (veille et jour J)
+    const r = setTimeout(startReminders, 2500)
+    return () => (clearTimeout(t), clearTimeout(r))
   }, [gate])
 
   // la saisie reste fluide : la liste suit juste après, en tâche de fond
@@ -104,14 +110,14 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable=true]')
-      if (typing || gate || openId || prompterId || newIn || settings || !!palette) return
+      if (typing || gate || openId || prompterId || newIn || settings || stats || !!palette) return
       if (e.key === 'n' || e.key === 'N') (e.preventDefault(), setNewIn('idea'))
       if (e.key === 'c' || e.key === 'C') setView((v) => (v === 'board' ? 'calendar' : 'board'))
       if (e.key === '/') (e.preventDefault(), searchRef.current?.focus())
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openId, prompterId, newIn, settings, gate, palette])
+  }, [openId, prompterId, newIn, settings, stats, gate, palette])
 
   const themeNow = resolveTheme(themePref)
   const actions = useMemo<Command[]>(
@@ -126,6 +132,7 @@ export default function App() {
         keywords: 'apparence couleurs mode nuit jour theme thème clair sombre light dark',
         run: () => useStore.getState().updateSettings({ theme: themeNow === 'dark' ? 'light' : 'dark' }),
       },
+      { id: 'stats', label: 'Statistiques', icon: <BarChart3 size={16} />, keywords: 'stats publiées mois série rythme', run: () => setStats(true) },
       { id: 'backup', label: 'Exporter une sauvegarde (JSON)', icon: <Download size={16} />, keywords: 'sauvegarde backup export', run: exportBackup },
       { id: 'settings', label: 'Réglages', icon: <Settings size={16} />, keywords: 'options tmdb débit', run: () => setSettings(true) },
     ],
@@ -159,6 +166,9 @@ export default function App() {
           </label>
           <div className="top-actions">
             <AccountMenu />
+            <button className="btn icon ghost" title="Statistiques" aria-label="Statistiques" onClick={() => setStats(true)}>
+              <BarChart3 size={18} />
+            </button>
             <button className="btn icon ghost" title="Réglages" onClick={() => setSettings(true)}>
               <Settings size={18} />
             </button>
@@ -281,7 +291,15 @@ export default function App() {
           </Suspense>
         )}
       </AnimatePresence>
+      <RemoteControl />
       <AnimatePresence>{!!palette && <CommandPalette key={palette} actions={actions} onClose={() => setPalette(0)} />}</AnimatePresence>
+      <AnimatePresence>
+        {stats && (
+          <Suspense key="stats" fallback={null}>
+            <StatsDialog onClose={() => setStats(false)} />
+          </Suspense>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {settings && (
           <Suspense key="settings" fallback={null}>

@@ -67,6 +67,8 @@ export interface Card {
   priority?: 'low' | 'normal' | 'high'
   /** durée visée pour la vidéo, en minutes */
   targetMinutes?: number
+  /** date de passage en « Publié » (pour les statistiques) */
+  publishedAt?: number
   createdAt: number
   updatedAt: number
 }

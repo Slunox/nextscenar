@@ -35,6 +35,7 @@ import { normalizeTag, tagHue, useAllTags } from '../tags'
 import { SectionBlock } from './SectionBlock'
 import { MediaPicker } from './MediaPicker'
 import { HistoryDialog } from './HistoryDialog'
+import { TargetDuration } from './TargetDuration'
 
 type PickTarget = { kind: 'card' } | { kind: 'section'; id: string } | null
 type MobileTab = 'script' | 'plan' | 'details'
@@ -372,6 +373,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
                 <span>{words} mots</span>
                 <span>≈ {formatDuration(words, wpm)} à l’oral</span>
               </div>
+              <TargetDuration card={card} words={words} />
             </div>
 
             <Checklist card={card} />

@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import type { Card, MediaInfo, Section, StatusId } from './types'
 import { getCategory } from './templates'
 import type { ThemePref } from './theme'
+import { markActivity } from './stats'
 
 /**
  * Cache local (localStorage) ; avec Firebase configuré, src/sync.ts synchronise ce store avec Firestore.
@@ -45,6 +46,14 @@ interface State {
 }
 
 const touch = (c: Card): Card => ({ ...c, updatedAt: Date.now() })
+
+/** date de publication : posée au passage en « Publié », retirée si la fiche en ressort */
+export const stampStatus = (prev: Card, next: Card): Card => {
+  if (prev.status === next.status) return next
+  if (next.status === 'published') return { ...next, publishedAt: next.publishedAt ?? Date.now() }
+  if (prev.status === 'published') return { ...next, publishedAt: undefined }
+  return next
+}
 
 export const useStore = create<State>()(
   persist(
@@ -92,7 +101,7 @@ export const useStore = create<State>()(
       },
 
       updateCard: (id, patch) =>
-        set((st) => ({ cards: st.cards.map((c) => (c.id === id ? touch({ ...c, ...patch }) : c)) })),
+        set((st) => ({ cards: st.cards.map((c) => (c.id === id ? touch(stampStatus(c, { ...c, ...patch })) : c)) })),
 
       deleteCard: (id) =>
         set((st) => ({
@@ -129,7 +138,7 @@ export const useStore = create<State>()(
           const from = cards.findIndex((c) => c.id === id)
           if (from < 0) return st
           const [card] = cards.splice(from, 1)
-          const moved = card.status === status ? card : touch({ ...card, status })
+          const moved = card.status === status ? card : touch(stampStatus(card, { ...card, status }))
           let to = overId ? cards.findIndex((c) => c.id === overId) : -1
           if (to < 0) {
             // fin de colonne : après la dernière carte du même statut
@@ -152,14 +161,17 @@ export const useStore = create<State>()(
           return { cards }
         }),
 
-      updateSection: (cardId, sectionId, patch) =>
+      updateSection: (cardId, sectionId, patch) => {
+        // jour d'écriture, pour la série affichée dans les statistiques
+        if (patch.content !== undefined) markActivity()
         set((st) => ({
           cards: st.cards.map((c) =>
             c.id === cardId
               ? touch({ ...c, sections: c.sections.map((s) => (s.id === sectionId ? { ...s, ...patch } : s)) })
               : c,
           ),
-        })),
+        }))
+      },
 
       addSection: (cardId, afterId) =>
         set((st) => ({

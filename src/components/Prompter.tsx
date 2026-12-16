@@ -14,13 +14,28 @@ import {
   Plus,
   RotateCcw,
   Rows3,
+  Smartphone,
+  Timer,
   X,
 } from 'lucide-react'
 import type { Card } from '../types'
 import { countWords, formatDuration, useStore } from '../store'
 import { useIsMobile } from '../useMobile'
+import { toast } from '../ui'
+import { deviceId, publishHost, useRemote, type RemoteCmd } from '../remote'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+/** écart signé, « +12 s » / « −1:05 » */
+const gap = (s: number) => {
+  const a = Math.round(Math.abs(s))
+  return `${s >= 0 ? '+' : '−'}${a >= 60 ? fmt(a) : `${a} s`}`
+}
+
+interface Summary {
+  times: number[]
+  elapsed: number
+  rehearse: boolean
+}
 
 export function Prompter({ card }: { card: Card }) {
   const settings = useStore((s) => s.settings)
@@ -38,6 +53,15 @@ export function Prompter({ card }: { card: Card }) {
   const [progress, setProgress] = useState<number[]>([])
   const [withSpoilers, setWithSpoilers] = useState(true)
   const [mirrorV, setMirrorV] = useState(false)
+  // répétition chronométrée : pas de défilement, Espace passe à la section suivante
+  const [rehearse, setRehearse] = useState(false)
+  const [summary, setSummary] = useState<Summary | null>(null)
+  // temps passé sur chaque section (secondes)
+  const times = useRef<number[]>([])
+  const curRef = useRef(0)
+  curRef.current = current
+  const elapsedRef = useRef(0)
+  elapsedRef.current = elapsed
   const scroller = useRef<HTMLDivElement>(null)
   const pos = useRef(0)
   const started = useRef(false)
@@ -54,7 +78,7 @@ export function Prompter({ card }: { card: Card }) {
 
   // défilement automatique fluide
   useEffect(() => {
-    if (!playing) return
+    if (!playing || rehearse) return
     let raf = 0
     let last = performance.now()
     const el = scroller.current!
@@ -65,16 +89,32 @@ export function Prompter({ card }: { card: Card }) {
       // vitesse proportionnelle à la taille du texte → même rythme de lecture
       pos.current += dt * speed * (shown / 40) * 1.1
       el.scrollTop = pos.current
-      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) setPlaying(false)
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) return finish()
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
-    const timer = setInterval(() => setElapsed((e) => e + 1), 1000)
-    return () => {
-      cancelAnimationFrame(raf)
-      clearInterval(timer)
-    }
-  }, [playing, speed, shown])
+    return () => cancelAnimationFrame(raf)
+  }, [playing, speed, shown, rehearse])
+
+  // chrono, et temps passé sur chaque section
+  useEffect(() => {
+    if (!playing) return
+    let last = performance.now()
+    const timer = setInterval(() => {
+      const now = performance.now()
+      const dt = (now - last) / 1000
+      last = now
+      times.current[curRef.current] = (times.current[curRef.current] ?? 0) + dt
+      setElapsed((e) => e + dt)
+    }, 250)
+    return () => clearInterval(timer)
+  }, [playing])
+
+  /** fin de lecture : bilan (réel / estimé) si on a vraiment lu */
+  function finish() {
+    setPlaying(false)
+    if (elapsedRef.current >= 3) setSummary({ times: [...times.current], elapsed: elapsedRef.current, rehearse })
+  }
 
   // section courante + progression par section (ligne de lecture à 38 %)
   const onScroll = useCallback(() => {
@@ -96,6 +136,7 @@ export function Prompter({ card }: { card: Card }) {
   useEffect(onScroll, [sections, shown, width, onScroll])
 
   const toggle = () => {
+    if (summary) return
     if (playing) return setPlaying(false)
     if (!started.current) {
       started.current = true
@@ -115,12 +156,19 @@ export function Prompter({ card }: { card: Card }) {
     return () => clearTimeout(t)
   }, [count])
 
+  // répétition : Espace (ou un clic) passe à la section suivante ; après la dernière, c'est le bilan
+  const advance = () => {
+    if (!rehearse || !playing) return toggle()
+    if (current >= sections.length - 1) finish()
+    else jump(current + 1)
+  }
+
   const jump = (i: number) => {
     const el = scroller.current
     const node = el?.querySelectorAll<HTMLElement>('[data-p]')[Math.max(0, Math.min(sections.length - 1, i))]
     if (!el || !node) return
     const target = node.offsetTop - el.clientHeight * 0.38 + 8
-    el.scrollTo({ top: target, behavior: playing ? 'auto' : 'smooth' })
+    el.scrollTo({ top: target, behavior: playing && !rehearse ? 'auto' : 'smooth' })
     pos.current = target
   }
 
@@ -128,6 +176,8 @@ export function Prompter({ card }: { card: Card }) {
     setPlaying(false)
     started.current = false
     setElapsed(0)
+    setSummary(null)
+    times.current = []
     scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })
     pos.current = 0
   }
@@ -144,22 +194,70 @@ export function Prompter({ card }: { card: Card }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const k = e.key
-      if (k === ' ' || k === 'Enter') (e.preventDefault(), toggle())
-      else if (k === 'Escape') close()
-      else if (k === 'ArrowUp') (e.preventDefault(), setSpeed(speed + 5))
-      else if (k === 'ArrowDown') (e.preventDefault(), setSpeed(speed - 5))
-      else if (k === 'ArrowRight' || k === 'PageDown') (e.preventDefault(), jump(current + 1))
-      else if (k === 'ArrowLeft' || k === 'PageUp') (e.preventDefault(), jump(current - 1))
-      else if (k === '+' || k === '=') setFont(font + 4)
-      else if (k === '-') setFont(font - 4)
-      else if (k.toLowerCase() === 'm') updateSettings({ prompterMirror: !mirror })
-      else if (k.toLowerCase() === 'f') fullscreen()
-      else if (k === 'Home') restart()
-      else if (/^[1-9]$/.test(k)) jump(Number(k) - 1)
+      if (summary) {
+        if (k === 'Escape' || k === 'Enter') (e.preventDefault(), setSummary(null))
+        return
+      }
+      const keys: Record<string, () => void> = {
+        ' ': advance,
+        Enter: advance,
+        Escape: close,
+        ArrowUp: () => setSpeed(speed + 5),
+        ArrowDown: () => setSpeed(speed - 5),
+        ArrowRight: () => jump(current + 1),
+        PageDown: () => jump(current + 1),
+        ArrowLeft: () => jump(current - 1),
+        PageUp: () => jump(current - 1),
+        '+': () => setFont(font + 4),
+        '=': () => setFont(font + 4),
+        '-': () => setFont(font - 4),
+        m: () => updateSettings({ prompterMirror: !mirror }),
+        f: fullscreen,
+        Home: restart,
+      }
+      const run = keys[k.length === 1 ? k.toLowerCase() : k] ?? (/^[1-9]$/.test(k) ? () => jump(Number(k) - 1) : null)
+      if (!run) return
+      e.preventDefault()
+      run()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+
+  // télécommande : l'état est publié pour le téléphone, ses commandes sont exécutées ici
+  const remoteOn = useRemote((s) => !!s.write)
+  const titles = sections.map((s) => s.title).join('\n')
+  useEffect(() => {
+    if (!remoteOn) return
+    const publish = () =>
+      publishHost({ title: card.title, sections: titles.split('\n'), current: curRef.current, playing, speed, elapsed: Math.round(elapsedRef.current), rehearse })
+    publish()
+    // signe de vie : sans nouvelles depuis 3 min, le téléphone considère le prompteur fermé
+    const beat = setInterval(publish, 60_000)
+    return () => clearInterval(beat)
+  }, [remoteOn, card.title, titles, current, playing, speed, rehearse])
+  useEffect(() => () => publishHost(null), [])
+
+  const actions = useRef<Record<RemoteCmd, () => void>>(null!)
+  actions.current = {
+    toggle: () => (summary ? setSummary(null) : toggle()),
+    next: () => (rehearse && playing ? advance() : jump(current + 1)),
+    prev: () => jump(current - 1),
+    faster: () => setSpeed(speed + 5),
+    slower: () => setSpeed(speed - 5),
+    restart,
+    close,
+  }
+  useEffect(() => {
+    // une commande déjà là à l'ouverture n'est pas rejouée
+    let handled = useRemote.getState().command?.id
+    return useRemote.subscribe((s) => {
+      const c = s.command
+      if (!c || c.id === handled || c.to !== deviceId || Date.now() - c.at > 30_000) return
+      handled = c.id
+      actions.current[c.cmd]?.()
+    })
+  }, [])
 
   // masquer l'interface pendant la lecture
   useEffect(() => {
@@ -191,6 +289,7 @@ export function Prompter({ card }: { card: Card }) {
     >
       <div className="prompter-top">
         <div className="p-timer">
+          {rehearse && <span className="p-rehearse">Répétition</span>}
           {fmt(elapsed)}
           <small>/ ~{formatDuration(totalWords, settings.wpm)} · reste ~{fmt(remaining)}</small>
         </div>
@@ -211,7 +310,7 @@ export function Prompter({ card }: { card: Card }) {
 
       <div className="prompter-fade top" />
       <div className="prompter-guide" style={{ height: shown * 1.6, marginTop: -shown * 0.3 }} />
-      <div className="prompter-scroll" ref={scroller} onScroll={onScroll} onClick={toggle}>
+      <div className="prompter-scroll" ref={scroller} onScroll={onScroll} onClick={advance}>
         <div className="prompter-text" style={{ fontSize: shown, width: mobile ? '92%' : `${width}%` }}>
           {sections.map((s, i) => (
             <section key={s.id} data-p={i} className={`p-section${s.spoiler ? ' spoiler' : ''}`} style={{ opacity: i === current ? 1 : 0.42 }}>
@@ -286,6 +385,17 @@ export function Prompter({ card }: { card: Card }) {
           <button className="btn ghost icon" title={withSpoilers ? 'Masquer les sections spoiler' : 'Afficher les sections spoiler'} onClick={() => setWithSpoilers(!withSpoilers)}>
             {withSpoilers ? <Eye size={17} /> : <EyeOff size={17} />}
           </button>
+          <button
+            className={`btn ghost icon${rehearse ? ' primary' : ''}`}
+            title="Répétition chronométrée : lis à ton rythme, Espace passe à la section suivante, bilan à la fin"
+            onClick={() => {
+              restart()
+              setRehearse(!rehearse)
+              toast(rehearse ? '▶️ Défilement automatique' : '⏱️ Répétition : lis à ton rythme, Espace pour passer à la section suivante')
+            }}
+          >
+            <Timer size={17} />
+          </button>
           <button className="btn ghost icon" title="Plein écran (F)" onClick={fullscreen}>
             <Maximize size={17} />
           </button>
@@ -293,10 +403,33 @@ export function Prompter({ card }: { card: Card }) {
       </div>
 
       <div className="p-help">
-        Espace lecture · ↑↓ vitesse · ←→ sections
+        {rehearse ? 'Espace section suivante' : 'Espace lecture'} · ↑↓ vitesse · ←→ sections
         <br />+ − taille · M miroir · F plein écran · Échap quitter
+        {remoteOn && (
+          <>
+            <br />
+            <Smartphone size={12} style={{ verticalAlign: -2 }} /> Télécommande : ouvre NextScenar sur ton téléphone
+          </>
+        )}
       </div>
 
+      <AnimatePresence>
+        {summary && (
+          <RehearsalSummary
+            key="summary"
+            summary={summary}
+            sections={sections.map((s) => ({ title: s.title, words: countWords(s.content) }))}
+            wpm={settings.wpm}
+            onWpm={(v) => {
+              updateSettings({ wpm: v })
+              toast(`🗣️ Débit réglé sur ${v} mots/min : les durées estimées en tiennent compte`)
+              setSummary(null)
+            }}
+            onRestart={restart}
+            onClose={() => setSummary(null)}
+          />
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {count !== null && count > 0 && (
           <motion.div className="countdown" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -306,6 +439,72 @@ export function Prompter({ card }: { card: Card }) {
           </motion.div>
         )}
       </AnimatePresence>
+    </motion.div>
+  )
+}
+
+/** Bilan d'une lecture : temps réel par section comparé à l'estimation */
+function RehearsalSummary(props: {
+  summary: Summary
+  sections: { title: string; words: number }[]
+  wpm: number
+  onWpm: (wpm: number) => void
+  onRestart: () => void
+  onClose: () => void
+}) {
+  const { summary, sections, wpm } = props
+  const rows = sections.map((s, i) => ({ ...s, est: (s.words / wpm) * 60, real: summary.times[i] ?? 0 }))
+  const est = rows.reduce((n, r) => n + r.est, 0)
+  const words = rows.filter((r) => r.real > 0).reduce((n, r) => n + r.words, 0)
+  const measured = Math.round(Math.max(80, Math.min(300, words / (summary.elapsed / 60))))
+  const tone = (d: number, ref: number) => (Math.abs(d) <= Math.max(3, ref * 0.1) ? 'ok' : d > 0 ? 'over' : 'under')
+  return (
+    <motion.div className="p-summary-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={(e) => e.stopPropagation()}>
+      <motion.div className="p-summary" initial={{ y: 20, scale: 0.97 }} animate={{ y: 0, scale: 1 }} role="dialog" aria-label="Bilan de la lecture">
+        <h3>{summary.rehearse ? 'Bilan de la répétition' : 'Bilan de la lecture'}</h3>
+        <p className="p-summary-total">
+          <strong>{fmt(summary.elapsed)}</strong> lus pour <strong>~{fmt(est)}</strong> estimées
+          <span className={`p-gap ${tone(summary.elapsed - est, est)}`}>{gap(summary.elapsed - est)}</span>
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Section</th>
+              <th>Estimé</th>
+              <th>Réel</th>
+              <th>Écart</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={i}>
+                <td>{r.title}</td>
+                <td>{fmt(r.est)}</td>
+                <td>{r.real ? fmt(r.real) : '—'}</td>
+                <td className={r.real ? `p-gap ${tone(r.real - r.est, r.est)}` : ''}>{r.real ? gap(r.real - r.est) : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {summary.rehearse && words > 0 && Math.abs(measured - wpm) >= 5 && (
+          <p className="p-summary-wpm">
+            Ton débit réel : <strong>{measured} mots/min</strong> (réglage actuel : {wpm}).
+          </p>
+        )}
+        <div className="p-summary-actions">
+          {summary.rehearse && words > 0 && Math.abs(measured - wpm) >= 5 && (
+            <button className="btn primary" onClick={() => props.onWpm(measured)}>
+              Utiliser {measured} mots/min
+            </button>
+          )}
+          <button className="btn ghost" onClick={props.onRestart}>
+            <RotateCcw size={15} /> Recommencer
+          </button>
+          <button className="btn ghost" onClick={props.onClose}>
+            Fermer
+          </button>
+        </div>
+      </motion.div>
     </motion.div>
   )
 }

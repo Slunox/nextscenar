@@ -335,6 +335,7 @@ a { color: var(--amber); }
 .row { display: flex; gap: 10px; align-items: center; }
 .grow { flex: 1; min-width: 0; }
 .muted { color: var(--muted); }
+.faint { color: var(--faint); }
 .hint { font-size: 12px; color: var(--faint); }
 
 /* ---------- Recherche TMDB ---------- */
@@ -987,3 +988,67 @@ button.sync-pill.local:hover { color: var(--strong); border-color: var(--line-2)
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .ambient .blob { animation: none !important; }
 }
+
+/* ---------- Durée visée ---------- */
+.target { margin-top: 10px; }
+.target-row { display: flex; align-items: center; gap: 7px; }
+.target-row input { width: 64px; margin-left: auto; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: rgba(var(--ink),.04); text-align: right; font-variant-numeric: tabular-nums; }
+.target-bar { position: relative; height: 7px; margin-top: 9px; border-radius: 99px; background: rgba(var(--ink),.08); overflow: hidden; }
+.target-bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; transition: width .4s var(--ease), background .3s; background: #ffb547; }
+.target-bar.ok i { background: #4ade80; }
+.target-bar.over i { background: #ff5d73; }
+.target-bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--text); opacity: .55; }
+.target-note { margin-top: 6px; font-size: 12px; color: #d9a145; }
+.target-note.ok { color: #3fbf6f; }
+.target-note.over { color: #ff5d73; }
+
+/* ---------- Statistiques ---------- */
+.stats-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stats-tile { display: flex; flex-direction: column; gap: 3px; padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(var(--ink),.03); font-size: 12px; color: var(--muted); }
+.stats-tile svg { color: var(--violet); margin-bottom: 4px; }
+.stats-tile strong { font-family: var(--display); font-size: 22px; color: var(--text); letter-spacing: -.01em; }
+.stats-title { margin: 20px 0 10px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+.stats-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; height: 150px; align-items: end; }
+.stats-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; }
+.stats-bar i { width: 100%; max-width: 46px; min-height: 3px; border-radius: 8px 8px 3px 3px; background: var(--grad); }
+.stats-count { font-size: 12px; font-weight: 600; }
+.stats-month { font-size: 11.5px; color: var(--faint); text-transform: capitalize; }
+@media (max-width: 760px) { .stats-tiles { grid-template-columns: 1fr; } }
+
+/* ---------- Prompteur : répétition chronométrée ---------- */
+.p-rehearse { display: inline-block; margin-right: 8px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #1b1630; background: #ffb547; vertical-align: 3px; }
+.p-summary-wrap { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.55); backdrop-filter: blur(6px); }
+.p-summary { width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 22px; border-radius: 18px; background: #16131f; border: 1px solid rgba(255,255,255,.1); color: #ece9f6; box-shadow: 0 30px 80px -20px rgba(0,0,0,.8); }
+.p-summary h3 { margin: 0 0 6px; font-family: var(--display); font-size: 20px; }
+.p-summary-total { margin: 0 0 14px; color: #b4aecb; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.p-summary-total strong { color: #fff; }
+.p-summary table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.p-summary th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8d87a6; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.p-summary td { padding: 7px 8px; border-bottom: 1px solid rgba(255,255,255,.05); }
+.p-summary th:not(:first-child), .p-summary td:not(:first-child) { text-align: right; white-space: nowrap; }
+.p-gap.ok { color: #4ade80; }
+.p-gap.over { color: #ff7a8c; }
+.p-gap.under { color: #ffb547; }
+.p-summary-total .p-gap { font-weight: 700; }
+.p-summary-wpm { margin: 14px 0 0; font-size: 13.5px; color: #b4aecb; }
+.p-summary-wpm strong { color: #fff; }
+.p-summary-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+/* ---------- Télécommande du prompteur (téléphone) ---------- */
+.remote-pill { position: fixed; z-index: 120; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 99px; color: #fff; font-weight: 600; background: var(--grad); box-shadow: 0 12px 30px -8px rgba(124,92,255,.7); }
+.remote { position: fixed; inset: 0; z-index: 260; display: flex; flex-direction: column; gap: 18px; padding: calc(16px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom)); background: #0d0b14; color: #ece9f6; }
+.remote-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.remote-head small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8d87a6; }
+.remote-head strong { font-family: var(--display); font-size: 19px; }
+.remote-time { font-family: var(--display); font-size: 56px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; margin-top: auto; }
+.remote-section { text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.remote-section span { font-size: 12px; color: #8d87a6; }
+.remote-section strong { font-size: 18px; }
+.remote-main { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 10px; }
+.remote-btn { display: grid; place-items: center; width: 70px; height: 70px; border-radius: 50%; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); touch-action: manipulation; }
+.remote-btn:active, .remote-play:active { transform: scale(.94); }
+.remote-btn.sm { width: 52px; height: 52px; }
+.remote-play { display: grid; place-items: center; width: 116px; height: 116px; border-radius: 50%; background: var(--grad); box-shadow: 0 16px 40px -10px rgba(255,79,139,.7); touch-action: manipulation; }
+.remote-speed { display: flex; align-items: center; justify-content: center; gap: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.remote-foot { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: auto; }
+.remote .btn.ghost { color: #ece9f6; }

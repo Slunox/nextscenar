@@ -1,7 +1,7 @@
 /**
  * Synchro Firestore (chargée seulement si Firebase est configuré).
  *
- * Données : users/{uid}            → { settings, updatedAt }
+ * Données : users/{uid}            → { settings, updatedAt, remote, remoteCmd } (remote* : télécommande du prompteur)
  *           users/{uid}/cards/{id} → Card + rank (ordre dans le kanban)
  *
  * Le store zustand reste la source de vérité de l'interface :
@@ -42,6 +42,7 @@ import { useStore, type Settings } from './store'
 import { toast } from './ui'
 import type { Card } from './types'
 import { mergeCards, same } from './merge'
+import { useRemote, type RemoteCommand, type RemoteHost } from './remote'
 
 const app = initializeApp(firebaseConfig)
 const auth = getAuth(app)
@@ -169,6 +170,7 @@ export async function signOut() {
 /* ---------------- Synchro ---------------- */
 
 function stop() {
+  useRemote.setState({ write: null, host: null, command: null })
   if (readyTimer) clearTimeout(readyTimer)
   readyTimer = null
   unsubs.forEach((u) => u())
@@ -231,6 +233,7 @@ function begin(uid: string) {
   localStorage.setItem(OWNER_KEY, uid)
 
   const userDoc = doc(db, 'users', uid)
+  useRemote.setState({ write: (field, value) => setDoc(userDoc, { [field]: value }, { merge: true }) })
   const cardsCol = collection(db, 'users', uid, 'cards')
 
   unsubs.push(
@@ -249,7 +252,13 @@ function begin(uid: string) {
     onSnapshot(
       userDoc,
       (snap) => {
-        const remote = snap.data()?.settings as Partial<Settings> | undefined
+        const data = snap.data()
+        // télécommande du prompteur (un objet neuf à chaque instantané : on ne garde que les vrais changements)
+        const rs = useRemote.getState()
+        const host = (data?.remote ?? null) as RemoteHost | null
+        const command = (data?.remoteCmd ?? null) as RemoteCommand | null
+        if (!same(host, rs.host) || !same(command, rs.command)) useRemote.setState({ host, command })
+        const remote = data?.settings as Partial<Settings> | undefined
         if (remote && !settingsDirty) {
           applying = true
           useStore.setState((s) => ({ settings: { ...s.settings, ...remote } }))

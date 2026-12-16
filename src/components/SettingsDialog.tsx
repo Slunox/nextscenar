@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { Download, ExternalLink, KeyRound, Upload, X } from 'lucide-react'
 import { DEFAULT_TMDB_KEY, useStore } from '../store'
 import { cloudEnabled } from '../cloud'
-import { Modal, toast } from '../ui'
+import { Modal, Switch, toast } from '../ui'
+import { enableNotifications, notificationsWanted } from '../reminders'
 import { searchMedia } from '../tmdb'
 import type { Card } from '../types'
 import { backupLabel, exportBackup } from '../backup'
@@ -111,6 +112,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             ))}
           </div>
         </div>
+        <Notifications />
         <div className="field">
           <label>Débit de parole : {settings.wpm} mots / minute</label>
           <input type="range" min={100} max={230} step={5} value={settings.wpm} onChange={(e) => update({ wpm: Number(e.target.value) })} />
@@ -133,5 +135,32 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </Modal>
+  )
+}
+
+/** Notifications de tournage (réglage propre à cet appareil) */
+function Notifications() {
+  const [on, setOn] = useState(notificationsWanted)
+  const supported = typeof Notification !== 'undefined'
+  return (
+    <div className="field">
+      <label>Rappels de tournage</label>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
+        <span className="hint">
+          La veille et le jour J, un message s’affiche à l’ouverture de l’appli.
+          {supported ? ' Active aussi les notifications de cet appareil :' : ' Ce navigateur ne gère pas les notifications.'}
+        </span>
+        {supported && (
+          <Switch
+            on={on}
+            onChange={async (v) => {
+              const ok = await enableNotifications(v)
+              setOn(ok)
+              if (v && !ok) toast('🔕 Notifications refusées : autorise-les dans les réglages du navigateur')
+            }}
+          />
+        )}
+      </div>
+    </div>
   )
 }
