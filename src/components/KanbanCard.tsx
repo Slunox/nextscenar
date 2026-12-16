@@ -1,10 +1,11 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { CalendarDays, Clock, Flame, GitMerge, ListChecks, Play, Tv, Film } from 'lucide-react'
 import type { Card } from '../types'
 import { getCategory } from '../templates'
 import { cardProgress, cardWords, formatDuration, useStore } from '../store'
+import { snippet, useSearch } from '../search'
 import { Ring } from '../ui'
 import { TagPill } from '../tags'
 import { hasConflict } from '../merge'
@@ -15,6 +16,8 @@ export const CardView = memo(function CardView({ card, overlay = false, ghost = 
   const wpm = useStore((s) => s.settings.wpm)
   const setPrompter = useStore((s) => s.setPrompter)
   const words = cardWords(card)
+  const search = useSearch((s) => s.words)
+  const found = useMemo(() => (overlay ? null : snippet(card, search)), [card, search, overlay])
   const progress = cardProgress(card)
   const done = card.checklist.filter((c) => c.done).length
   const cover = card.media?.backdrop
@@ -64,7 +67,15 @@ export const CardView = memo(function CardView({ card, overlay = false, ghost = 
         <h3 className="kcard-title">
           {hasConflict(card) && <GitMerge size={14} className="kcard-conflict" aria-label="Deux versions à départager" />} {card.title}
         </h3>
-        {sub && <div className="kcard-sub">{sub}</div>}
+        {found ? (
+          <div className="kcard-snippet" title={`Trouvé dans « ${found.section} »`}>
+            <b>{found.section}</b> {found.before}
+            <mark>{found.hit}</mark>
+            {found.after}
+          </div>
+        ) : (
+          sub && <div className="kcard-sub">{sub}</div>
+        )}
         {card.tags.length > 0 && (
           <div className="kcard-tags">
             {card.tags.slice(0, 3).map((t) => (

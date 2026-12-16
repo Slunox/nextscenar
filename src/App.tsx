@@ -8,6 +8,7 @@ import { AccountMenu, AuthScreen } from './components/Account'
 import { UpdatePrompt } from './components/UpdatePrompt'
 import { exportBackup, remindBackup } from './backup'
 import { startReminders } from './reminders'
+import { matches, terms, useSearch } from './search'
 import { CommandPalette, type Command } from './components/CommandPalette'
 import { Welcome } from './components/Welcome'
 import { RemoteControl } from './components/RemoteControl'
@@ -16,9 +17,9 @@ import { cloudEnabled, useCloud } from './cloud'
 import { useTagFilter } from './tags'
 import { TagFilter } from './components/TagFilter'
 import { CATEGORIES, STATUSES } from './templates'
-import { cardWords, formatDuration, stripHtml, useStore } from './store'
+import { cardWords, formatDuration, useStore } from './store'
 import { Toasts } from './ui'
-import type { Card, StatusId } from './types'
+import type { StatusId } from './types'
 
 // écrans lourds chargés à la demande (l'éditeur embarque TipTap) : le tableau s'affiche plus vite
 const loadEditor = () => import('./components/CardEditor')
@@ -40,16 +41,6 @@ function preloadScreens() {
   })
 }
 
-/** Texte de recherche d'une fiche, calculé une fois par version de la fiche */
-const searchText = new WeakMap<Card, string>()
-function haystack(c: Card) {
-  let s = searchText.get(c)
-  if (s === undefined) {
-    s = [c.title, c.media?.title ?? '', c.tags.join(' '), ...c.sections.map((x) => stripHtml(x.content))].join('\n').toLowerCase()
-    searchText.set(c, s)
-  }
-  return s
-}
 
 export default function App() {
   const cards = useStore((s) => s.cards)
@@ -86,10 +77,13 @@ export default function App() {
 
   // la saisie reste fluide : la liste suit juste après, en tâche de fond
   const deferredQuery = useDeferredValue(query)
-  const filtered = useMemo(() => {
-    const q = deferredQuery.trim().toLowerCase()
-    return cards.filter((c) => (!cat || c.categoryId === cat) && (!tag || c.tags.includes(tag)) && (!q || haystack(c).includes(q)))
-  }, [cards, deferredQuery, cat, tag])
+  const words = useMemo(() => terms(deferredQuery), [deferredQuery])
+  const filtered = useMemo(
+    () => cards.filter((c) => (!cat || c.categoryId === cat) && (!tag || c.tags.includes(tag)) && matches(c, words)),
+    [cards, words, cat, tag],
+  )
+  // les cartes affichent l'extrait trouvé
+  useEffect(() => useSearch.setState({ words }), [words])
 
   const openCard = cards.find((c) => c.id === openId)
   const prompterCard = cards.find((c) => c.id === prompterId)

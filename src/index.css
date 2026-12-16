@@ -361,7 +361,7 @@ a { color: var(--amber); }
   position: relative; margin: 14px; flex: 1; border-radius: 24px; overflow: hidden; display: flex; flex-direction: column;
   background: var(--bg-2); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg);
 }
-.hero { position: relative; flex: none; padding: 22px 26px 20px; overflow: hidden; border-bottom: 1px solid var(--line); }
+.hero { position: relative; flex: none; padding: 22px 26px 20px; overflow: hidden; overflow: clip; /* clip : jamais défilé par un focus */ border-bottom: 1px solid var(--line); }
 .hero-bg { position: absolute; inset: -40px; background-size: cover; background-position: center 30%; filter: blur(2px) saturate(1.2); opacity: .45; transform: scale(1.05); }
 .hero-bg.none { background: radial-gradient(800px 300px at 15% 0%, color-mix(in srgb, var(--cat) 35%, transparent), transparent), radial-gradient(600px 300px at 90% 100%, rgba(124,92,255,.25), transparent); opacity: 1; filter: none; }
 .hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(var(--s2),.97) 30%, rgba(var(--s2),.6)), linear-gradient(to top, var(--bg-2), transparent 60%); }
@@ -1052,3 +1052,37 @@ button.sync-pill.local:hover { color: var(--strong); border-color: var(--line-2)
 .remote-speed { display: flex; align-items: center; justify-content: center; gap: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .remote-foot { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: auto; }
 .remote .btn.ghost { color: #ece9f6; }
+
+/* ---------- Recherche : extrait trouvé sur la carte ---------- */
+.kcard-snippet { font-size: 12px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.kcard-snippet b { font-weight: 600; color: var(--text); margin-right: 2px; }
+.kcard-snippet b::after { content: ' ·'; color: var(--faint); font-weight: 400; }
+.kcard-snippet mark { background: rgba(255,181,71,.3); color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 600; }
+:root[data-theme='light'] .kcard-snippet mark { background: rgba(255,181,71,.45); color: #5a3500; }
+
+/* ---------- Menu « Exporter » ---------- */
+.menu-wrap { position: relative; }
+.menu { position: fixed; z-index: 300; min-width: 260px; padding: 6px; border-radius: 12px; background: var(--panel-solid); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg); display: flex; flex-direction: column; }
+.menu button { display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 8px; font-size: 13.5px; text-align: left; color: var(--text); }
+.menu button:hover, .menu button:focus-visible { background: rgba(124,92,255,.14); }
+.menu button svg { color: var(--muted); flex: none; }
+.yt-warning { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; font-size: 12.5px; color: #e0a640; background: rgba(255,181,71,.1); border: 1px solid rgba(255,181,71,.25); }
+.yt-warning svg { flex: none; margin-top: 2px; }
+.yt-text { width: 100%; resize: vertical; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(var(--ink),.03); font: 13.5px/1.55 ui-monospace, 'Cascadia Code', Consolas, monospace; }
+
+/* ---------- Impression / PDF du script ---------- */
+#print-root { display: none; }
+@media print {
+  @page { margin: 18mm 16mm; }
+  html.printing body > *:not(#print-root) { display: none !important; }
+  html.printing, html.printing body { background: #fff !important; color: #111 !important; }
+  html.printing #print-root { display: block; font: 12pt/1.6 Georgia, 'Times New Roman', serif; color: #111; }
+  #print-root h1 { font: 700 22pt/1.2 var(--display), system-ui, sans-serif; margin: 0 0 4pt; }
+  #print-root .print-meta, #print-root .print-media { margin: 0 0 4pt; font: 9.5pt/1.4 system-ui, sans-serif; color: #555; }
+  #print-root section { margin-top: 16pt; break-inside: auto; }
+  #print-root h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; margin: 0 0 6pt; padding-bottom: 3pt; border-bottom: 1pt solid #ccc; font: 700 13pt/1.3 system-ui, sans-serif; break-after: avoid; }
+  #print-root .print-time { font: 400 9pt system-ui, sans-serif; color: #777; white-space: nowrap; }
+  #print-root .print-body p { margin: 0 0 6pt; orphans: 3; widows: 3; }
+  #print-root mark { background: #fff1c7; color: inherit; }
+  #print-root ul { padding-left: 0; list-style: none; }
+}

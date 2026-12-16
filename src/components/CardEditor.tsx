@@ -6,7 +6,6 @@ import { CSS } from '@dnd-kit/utilities'
 import {
   CalendarDays,
   Check,
-  ClipboardCopy,
   CopyPlus,
   Film,
   Flame,
@@ -28,7 +27,7 @@ import {
 import type { Card, MediaInfo, Section } from '../types'
 import { CATEGORIES, STATUSES, getCategory, getStatus } from '../templates'
 import { useIsMobile } from '../useMobile'
-import { cardProgress, cardWords, countWords, formatDuration, stripHtml, uid, useStore } from '../store'
+import { cardProgress, cardWords, countWords, formatDuration, uid, useStore } from '../store'
 import { formatDate, getDetails } from '../tmdb'
 import { Modal, Ring, burst, toast } from '../ui'
 import { normalizeTag, tagHue, useAllTags } from '../tags'
@@ -36,6 +35,7 @@ import { SectionBlock } from './SectionBlock'
 import { MediaPicker } from './MediaPicker'
 import { HistoryDialog } from './HistoryDialog'
 import { TargetDuration } from './TargetDuration'
+import { ExportMenu } from './ExportMenu'
 
 type PickTarget = { kind: 'card' } | { kind: 'section'; id: string } | null
 type MobileTab = 'script' | 'plan' | 'details'
@@ -164,16 +164,6 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
     setPick(null)
   }
 
-  const exportMd = async () => {
-    const lines = [`# ${card.title}`, '']
-    if (m) lines.push(`> ${m.title}${m.year ? ` (${m.year})` : ''}${m.overview ? ` — ${m.overview}` : ''}`, '')
-    card.sections.forEach((s) => {
-      lines.push(`## ${s.title}${s.spoiler ? ' ⚠️ SPOILER' : ''}`, '', stripHtml(s.content).trim(), '')
-    })
-    await navigator.clipboard.writeText(lines.join('\n'))
-    toast('📋 Script copié en Markdown')
-  }
-
   const del = () => {
     const snapshot = structuredClone(card)
     useStore.getState().deleteCard(card.id)
@@ -200,9 +190,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
             </span>
             <span className="hint modified">Modifiée {new Date(card.updatedAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</span>
             <div className="row" style={{ marginLeft: 'auto', gap: 6 }}>
-              <button className="btn ghost sm" onClick={exportMd} title="Copier le script en Markdown">
-                <ClipboardCopy size={14} /> <span className="lbl">Copier</span>
-              </button>
+              <ExportMenu card={card} />
               <button className="btn ghost sm" title="Historique des versions" onClick={() => setHistory(Date.now())}>
                 <History size={14} />
               </button>
