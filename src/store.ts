@@ -216,11 +216,7 @@ export const useStore = create<State>()(
       name: 'nextscenar',
       version: 2,
       // v2 : suppression des fiches d’exemple des premières versions
-      migrate: (persisted, version) => {
-        const st = persisted as { cards?: Card[] }
-        if (version < 2 && st?.cards) st.cards = st.cards.filter((c) => !DEMO_TITLES.has(c.title))
-        return st as never
-      },
+      migrate: (persisted, version) => migrateState(persisted, version) as never,
       partialize: (s) => ({ cards: s.cards, settings: s.settings }),
     },
   ),
@@ -235,6 +231,14 @@ const DEMO_TITLES = new Set([
   'Le trailer qui a tout cassé',
   'FAQ : vos questions',
 ])
+
+/** Données enregistrées d'une ancienne version → format actuel */
+export function migrateState(persisted: unknown, version: number) {
+  const st = persisted as { cards?: Card[] }
+  // v2 : suppression des fiches d’exemple des premières versions
+  if (version < 2 && st?.cards) st.cards = st.cards.filter((c) => !DEMO_TITLES.has(c.title))
+  return st
+}
 
 /** Utilitaires texte */
 export const stripHtml = (html: string) =>

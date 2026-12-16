@@ -9,6 +9,7 @@ import { snippet, useSearch } from '../search'
 import { Ring } from '../ui'
 import { TagPill } from '../tags'
 import { hasConflict } from '../merge'
+import { useToday } from '../clock'
 
 /** Mémorisée : une carte qui n'a pas changé n'est pas redessinée quand la liste bouge */
 export const CardView = memo(function CardView({ card, overlay = false, ghost = false }: { card: Card; overlay?: boolean; ghost?: boolean }) {
@@ -21,7 +22,7 @@ export const CardView = memo(function CardView({ card, overlay = false, ghost = 
   const progress = cardProgress(card)
   const done = card.checklist.filter((c) => c.done).length
   const cover = card.media?.backdrop
-  const today = new Date().toISOString().slice(0, 10)
+  const today = useToday()
   const late = card.shootDate && card.shootDate < today && ['idea', 'writing', 'ready'].includes(card.status)
   const sub = card.media
     ? [card.media.year, card.media.type === 'tv' && card.media.seasons ? `${card.media.seasons} saison${card.media.seasons > 1 ? 's' : ''}` : null, card.media.genres?.slice(0, 2).join(', ')]

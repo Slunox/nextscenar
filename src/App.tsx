@@ -14,12 +14,13 @@ import { Welcome } from './components/Welcome'
 import { RemoteControl } from './components/RemoteControl'
 import { applyTheme, resolveTheme } from './theme'
 import { cloudEnabled, useCloud } from './cloud'
-import { useTagFilter } from './tags'
+import { useTagFilter } from './tagUtils'
 import { TagFilter } from './components/TagFilter'
 import { CATEGORIES, STATUSES } from './templates'
 import { cardWords, formatDuration, useStore } from './store'
 import { Toasts } from './ui'
 import type { StatusId } from './types'
+import { useToday } from './clock'
 
 // écrans lourds chargés à la demande (l'éditeur embarque TipTap) : le tableau s'affiche plus vite
 const loadEditor = () => import('./components/CardEditor')
@@ -105,9 +106,14 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable=true]')
       if (typing || gate || openId || prompterId || newIn || settings || stats || !!palette) return
-      if (e.key === 'n' || e.key === 'N') (e.preventDefault(), setNewIn('idea'))
-      if (e.key === 'c' || e.key === 'C') setView((v) => (v === 'board' ? 'calendar' : 'board'))
-      if (e.key === '/') (e.preventDefault(), searchRef.current?.focus())
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault()
+        setNewIn('idea')
+      } else if (e.key === 'c' || e.key === 'C') setView((v) => (v === 'board' ? 'calendar' : 'board'))
+      else if (e.key === '/') {
+        e.preventDefault()
+        searchRef.current?.focus()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -135,7 +141,7 @@ export default function App() {
 
   const toShoot = cards.filter((c) => c.status === 'ready')
   const inProgress = cards.filter((c) => ['idea', 'writing', 'ready'].includes(c.status))
-  const today = new Date().toISOString().slice(0, 10)
+  const today = useToday()
   const nextShoot = cards
     .filter((c) => c.shootDate && c.shootDate >= today && ['idea', 'writing', 'ready'].includes(c.status))
     .sort((a, b) => a.shootDate!.localeCompare(b.shootDate!))[0]

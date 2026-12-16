@@ -1,27 +1,29 @@
 import { useMemo } from 'react'
 import { Flame, Rocket, Timer, X } from 'lucide-react'
 import { cardWords, useStore } from '../store'
-import { loadActivity, medianIdeaToPublish, publishedPerMonth, writingStreak } from '../stats'
+import { dayKey, loadActivity, medianIdeaToPublish, publishedPerMonth, writingStreak } from '../stats'
 import { Modal } from '../ui'
+import { useNow } from '../clock'
 
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n > 1 ? many : one}`
 
 /** Statistiques : rythme de publication, délai idée → vidéo, série d'écriture */
 export default function StatsDialog({ onClose }: { onClose: () => void }) {
   const cards = useStore((s) => s.cards)
+  const now = useNow()
   const stats = useMemo(() => {
-    const months = publishedPerMonth(cards, 6)
+    const months = publishedPerMonth(cards, 6, now)
     const days = loadActivity()
     return {
       months,
       max: Math.max(1, ...months.map((m) => m.count)),
       median: medianIdeaToPublish(cards),
-      streak: writingStreak(days),
-      active30: days.filter((d) => d >= new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10)).length,
+      streak: writingStreak(days, now),
+      active30: days.filter((d) => d >= dayKey(now - 29 * 86_400_000)).length,
       published: cards.filter((c) => c.status === 'published').length,
       words: cards.reduce((n, c) => n + cardWords(c), 0),
     }
-  }, [cards])
+  }, [cards, now])
   const thisMonth = stats.months[stats.months.length - 1].count
 
   return (

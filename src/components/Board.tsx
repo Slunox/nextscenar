@@ -19,7 +19,7 @@ import type { Card, Status, StatusId } from '../types'
 import { STATUSES, getStatus } from '../templates'
 import { cardWords, formatDuration, useStore } from '../store'
 import { CardView, SortableCard } from './KanbanCard'
-import { burst, toast } from '../ui'
+import { burst, toast } from '../notify'
 import { useDragSensors } from '../useMobile'
 
 // Dépôt : la carte glisse à sa place pendant qu’elle se redresse (classe .dropping)

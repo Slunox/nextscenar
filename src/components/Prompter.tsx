@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ChevronsLeft,
@@ -21,7 +21,7 @@ import {
 import type { Card } from '../types'
 import { countWords, formatDuration, useStore } from '../store'
 import { useIsMobile } from '../useMobile'
-import { toast } from '../ui'
+import { toast } from '../notify'
 import { deviceId, publishHost, useRemote, type RemoteCmd } from '../remote'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -58,10 +58,15 @@ export function Prompter({ card }: { card: Card }) {
   const [summary, setSummary] = useState<Summary | null>(null)
   // temps passé sur chaque section (secondes)
   const times = useRef<number[]>([])
+  // part du texte déjà défilée (0 → 1), pour le temps restant
+  const [frac, setFrac] = useState(0)
+  // valeurs courantes pour les minuteries et la télécommande (mises à jour après chaque rendu)
   const curRef = useRef(0)
-  curRef.current = current
   const elapsedRef = useRef(0)
-  elapsedRef.current = elapsed
+  useLayoutEffect(() => {
+    curRef.current = current
+    elapsedRef.current = elapsed
+  })
   const scroller = useRef<HTMLDivElement>(null)
   const pos = useRef(0)
   const started = useRef(false)
@@ -76,6 +81,16 @@ export function Prompter({ card }: { card: Card }) {
   )
   const totalWords = sections.reduce((n, s) => n + countWords(s.content), 0)
 
+  /** fin de lecture : bilan (réel / estimé) si on a vraiment lu */
+  function finish() {
+    setPlaying(false)
+    if (elapsedRef.current >= 3) setSummary({ times: [...times.current], elapsed: elapsedRef.current, rehearse })
+  }
+  const finishRef = useRef(finish)
+  useLayoutEffect(() => {
+    finishRef.current = finish
+  })
+
   // défilement automatique fluide
   useEffect(() => {
     if (!playing || rehearse) return
@@ -89,7 +104,7 @@ export function Prompter({ card }: { card: Card }) {
       // vitesse proportionnelle à la taille du texte → même rythme de lecture
       pos.current += dt * speed * (shown / 40) * 1.1
       el.scrollTop = pos.current
-      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) return finish()
+      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) return finishRef.current()
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -110,12 +125,6 @@ export function Prompter({ card }: { card: Card }) {
     return () => clearInterval(timer)
   }, [playing])
 
-  /** fin de lecture : bilan (réel / estimé) si on a vraiment lu */
-  function finish() {
-    setPlaying(false)
-    if (elapsedRef.current >= 3) setSummary({ times: [...times.current], elapsed: elapsedRef.current, rehearse })
-  }
-
   // section courante + progression par section (ligne de lecture à 38 %)
   const onScroll = useCallback(() => {
     const el = scroller.current
@@ -131,6 +140,7 @@ export function Prompter({ card }: { card: Card }) {
     })
     setCurrent(cur)
     setProgress(prog)
+    setFrac(el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight))
   }, [playing])
 
   useEffect(onScroll, [sections, shown, width, onScroll])
@@ -147,12 +157,11 @@ export function Prompter({ card }: { card: Card }) {
   // compte à rebours 3-2-1
   useEffect(() => {
     if (count === null) return
-    if (count === 0) {
+    const t = setTimeout(() => {
+      if (count > 1) return setCount(count - 1)
       setCount(null)
       setPlaying(true)
-      return
-    }
-    const t = setTimeout(() => setCount(count - 1), 750)
+    }, 750)
     return () => clearTimeout(t)
   }, [count])
 
@@ -195,7 +204,10 @@ export function Prompter({ card }: { card: Card }) {
     const onKey = (e: KeyboardEvent) => {
       const k = e.key
       if (summary) {
-        if (k === 'Escape' || k === 'Enter') (e.preventDefault(), setSummary(null))
+        if (k === 'Escape' || k === 'Enter') {
+          e.preventDefault()
+          setSummary(null)
+        }
         return
       }
       const keys: Record<string, () => void> = {
@@ -238,16 +250,18 @@ export function Prompter({ card }: { card: Card }) {
   }, [remoteOn, card.title, titles, current, playing, speed, rehearse])
   useEffect(() => () => publishHost(null), [])
 
-  const actions = useRef<Record<RemoteCmd, () => void>>(null!)
-  actions.current = {
-    toggle: () => (summary ? setSummary(null) : toggle()),
-    next: () => (rehearse && playing ? advance() : jump(current + 1)),
-    prev: () => jump(current - 1),
-    faster: () => setSpeed(speed + 5),
-    slower: () => setSpeed(speed - 5),
-    restart,
-    close,
-  }
+  const actions = useRef<Record<RemoteCmd, () => void> | null>(null)
+  useLayoutEffect(() => {
+    actions.current = {
+      toggle: () => (summary ? setSummary(null) : toggle()),
+      next: () => (rehearse && playing ? advance() : jump(current + 1)),
+      prev: () => jump(current - 1),
+      faster: () => setSpeed(speed + 5),
+      slower: () => setSpeed(speed - 5),
+      restart,
+      close,
+    }
+  })
   useEffect(() => {
     // une commande déjà là à l'ouverture n'est pas rejouée
     let handled = useRemote.getState().command?.id
@@ -255,13 +269,13 @@ export function Prompter({ card }: { card: Card }) {
       const c = s.command
       if (!c || c.id === handled || c.to !== deviceId || Date.now() - c.at > 30_000) return
       handled = c.id
-      actions.current[c.cmd]?.()
+      actions.current?.[c.cmd]?.()
     })
   }, [])
 
   // masquer l'interface pendant la lecture
   useEffect(() => {
-    if (!playing) return setIdle(false)
+    if (!playing) return
     let t = setTimeout(() => setIdle(true), 1800)
     const wake = () => {
       setIdle(false)
@@ -272,12 +286,13 @@ export function Prompter({ card }: { card: Card }) {
     window.addEventListener('touchstart', wake)
     return () => {
       clearTimeout(t)
+      setIdle(false)
       window.removeEventListener('mousemove', wake)
       window.removeEventListener('touchstart', wake)
     }
   }, [playing])
 
-  const remaining = Math.max(0, (totalWords / settings.wpm) * 60 * (1 - (scroller.current ? scroller.current.scrollTop / Math.max(1, scroller.current.scrollHeight - scroller.current.clientHeight) : 0)))
+  const remaining = Math.max(0, (totalWords / settings.wpm) * 60 * (1 - frac))
 
   return (
     <motion.div

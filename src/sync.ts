@@ -39,7 +39,7 @@ import {
 } from 'firebase/firestore'
 import { firebaseConfig, forgetProfile, leaveLocal, rememberProfile, useCloud } from './cloud'
 import { useStore, type Settings } from './store'
-import { toast } from './ui'
+import { toast } from './notify'
 import type { Card } from './types'
 import { mergeCards, same } from './merge'
 import { useRemote, type RemoteCommand, type RemoteHost } from './remote'

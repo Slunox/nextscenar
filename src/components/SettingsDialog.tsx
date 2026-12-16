@@ -2,11 +2,12 @@ import { useRef, useState } from 'react'
 import { Download, ExternalLink, KeyRound, Upload, X } from 'lucide-react'
 import { DEFAULT_TMDB_KEY, useStore } from '../store'
 import { cloudEnabled } from '../cloud'
-import { Modal, Switch, toast } from '../ui'
+import { Modal, Switch } from '../ui'
+import { toast } from '../notify'
 import { enableNotifications, notificationsWanted } from '../reminders'
 import { searchMedia } from '../tmdb'
-import type { Card } from '../types'
 import { backupLabel, exportBackup } from '../backup'
+import { parseBackup } from '../backupFile'
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const settings = useStore((s) => s.settings)
@@ -37,11 +38,9 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
 
   const importJson = async (f: File) => {
     try {
-      const data = JSON.parse(await f.text())
-      const cards: Card[] = Array.isArray(data) ? data : data.cards
-      if (!Array.isArray(cards)) throw new Error()
+      const { cards, skipped } = parseBackup(await f.text())
       useStore.getState().importCards(cards, false)
-      toast(`📥 ${cards.length} fiche(s) importée(s)`)
+      toast(`📥 ${cards.length} fiche(s) importée(s)${skipped ? ` · ${skipped} illisible(s) ignorée(s)` : ''}`)
     } catch {
       toast('❌ Fichier invalide')
     }

@@ -3,8 +3,10 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { AlertTriangle, ChevronDown, ClipboardCopy, Copy, FileText, Printer, TvMinimalPlay, X } from 'lucide-react'
 import type { Card } from '../types'
-import { stripHtml, useStore } from '../store'
-import { Modal, toast } from '../ui'
+import { useStore } from '../store'
+import { scriptMarkdown } from '../markdown'
+import { Modal } from '../ui'
+import { toast } from '../notify'
 import { youtubeDescription } from '../youtube'
 import { printScript } from '../print'
 
@@ -15,14 +17,6 @@ async function copy(text: string, done: string) {
   } catch {
     toast('❌ Copie refusée par le navigateur')
   }
-}
-
-export function scriptMarkdown(card: Card) {
-  const m = card.media
-  const lines = [`# ${card.title}`, '']
-  if (m) lines.push(`> ${m.title}${m.year ? ` (${m.year})` : ''}${m.overview ? ` — ${m.overview}` : ''}`, '')
-  card.sections.forEach((s) => lines.push(`## ${s.title}${s.spoiler ? ' ⚠️ SPOILER' : ''}`, '', stripHtml(s.content).trim(), ''))
-  return lines.join('\n')
 }
 
 /** Menu « Exporter » de la fiche : Markdown, description YouTube avec chapitres, impression / PDF */

@@ -2,7 +2,7 @@
  * Sauvegarde JSON de toutes les fiches, et rappel quand la dernière date un peu.
  */
 import { useStore } from './store'
-import { toast } from './ui'
+import { toast } from './notify'
 
 const LAST_KEY = 'nextscenar-last-backup'
 const NAG_KEY = 'nextscenar-backup-nag'

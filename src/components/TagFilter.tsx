@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Hash, X } from 'lucide-react'
-import { tagHue, useAllTags, useTagFilter } from '../tags'
+import { tagHue, useAllTags, useTagFilter } from '../tagUtils'
 
 /** Bouton « Tags » de la barre de filtres : liste des tags utilisés, un clic pour filtrer */
 export function TagFilter() {

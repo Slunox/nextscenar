@@ -14,9 +14,10 @@ import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Film, Tv, X } fro
 import type { Card } from '../types'
 import { getCategory, getStatus } from '../templates'
 import { useStore } from '../store'
-import { toast } from '../ui'
-import { tagHue } from '../tags'
+import { toast } from '../notify'
+import { tagHue } from '../tagUtils'
 import { useDragSensors, useIsMobile } from '../useMobile'
+import { useToday } from '../clock'
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
@@ -148,7 +149,7 @@ export function CalendarView({ cards }: { cards: Card[] }) {
 
 function DesktopCalendar({ cards }: { cards: Card[] }) {
   const updateCard = useStore((s) => s.updateCard)
-  const today = iso(new Date())
+  const today = useToday()
   const [cursor, setCursor] = useState(() => {
     const n = new Date()
     return new Date(n.getFullYear(), n.getMonth(), 1)
@@ -301,7 +302,7 @@ function PhoneRow({ card, action }: { card: Card; action?: ReactNode }) {
 
 function PhoneCalendar({ cards }: { cards: Card[] }) {
   const updateCard = useStore((s) => s.updateCard)
-  const today = iso(new Date())
+  const today = useToday()
   const [selected, setSelected] = useState(today)
   const [cursor, setCursor] = useState(() => {
     const n = new Date()

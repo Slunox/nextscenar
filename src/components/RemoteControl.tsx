@@ -8,13 +8,14 @@ const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).p
 
 /** chrono du prompteur distant, qui continue d'avancer entre deux nouvelles */
 function useClock(h: RemoteHost) {
-  const [now, setNow] = useState(Date.now())
+  // instant du dernier battement (null = pas encore) : le chrono part du dernier état connu
+  const [now, setNow] = useState<number | null>(null)
   useEffect(() => {
     if (!h.playing) return
     const t = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(t)
   }, [h.playing])
-  return h.elapsed + (h.playing ? Math.max(0, (now - h.at) / 1000) : 0)
+  return h.elapsed + (h.playing && now ? Math.max(0, (now - h.at) / 1000) : 0)
 }
 
 /**

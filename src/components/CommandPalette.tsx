@@ -53,7 +53,6 @@ export function CommandPalette({ actions, onClose }: { actions: Command[]; onClo
     }).slice(0, 40)
   }, [commands, q])
 
-  useEffect(() => setIndex(0), [q])
   useEffect(() => {
     list.current?.querySelector<HTMLElement>(`[data-i="${index}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [index])
@@ -66,10 +65,18 @@ export function CommandPalette({ actions, onClose }: { actions: Command[]; onClo
   }
 
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown') (e.preventDefault(), setIndex((i) => Math.min(results.length - 1, i + 1)))
-    else if (e.key === 'ArrowUp') (e.preventDefault(), setIndex((i) => Math.max(0, i - 1)))
-    else if (e.key === 'Enter') (e.preventDefault(), run(results[index]))
-    else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), onClose())
+    const keys: Record<string, () => void> = {
+      ArrowDown: () => setIndex((i) => Math.min(results.length - 1, i + 1)),
+      ArrowUp: () => setIndex((i) => Math.max(0, i - 1)),
+      Enter: () => run(results[index]),
+      Escape: () => {
+        e.stopPropagation()
+        onClose()
+      },
+    }
+    if (!keys[e.key]) return
+    e.preventDefault()
+    keys[e.key]()
   }
 
   return (
@@ -88,7 +95,10 @@ export function CommandPalette({ actions, onClose }: { actions: Command[]; onClo
           <input
             autoFocus
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setIndex(0)
+            }}
             onKeyDown={onKey}
             placeholder="Chercher une fiche ou une action…"
             role="combobox"

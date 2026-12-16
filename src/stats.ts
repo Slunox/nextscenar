@@ -31,8 +31,12 @@ export function markActivity(now = Date.now()) {
   lastMarked = today
   const days = loadActivity()
   if (days.includes(today)) return
-  // un peu plus d'un an d'historique suffit
-  localStorage.setItem(KEY, JSON.stringify([...days, today].sort().slice(-400)))
+  try {
+    // un peu plus d'un an d'historique suffit
+    localStorage.setItem(KEY, JSON.stringify([...days, today].sort().slice(-400)))
+  } catch {
+    /* stockage indisponible ou plein : la série n'est simplement pas comptée */
+  }
 }
 
 /** jours d'écriture consécutifs, jusqu'à aujourd'hui (ou hier : la série n'est pas encore perdue) */

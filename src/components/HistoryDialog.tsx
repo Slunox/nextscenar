@@ -3,7 +3,8 @@ import { History, RotateCcw, X } from 'lucide-react'
 import type { Card } from '../types'
 import { cardWords, useStore } from '../store'
 import { listVersions, saveVersion, type Version } from '../history'
-import { Modal, toast } from '../ui'
+import { Modal } from '../ui'
+import { toast } from '../notify'
 
 const REASON: Record<Version['reason'], string> = {
   auto: 'Pendant l’écriture',

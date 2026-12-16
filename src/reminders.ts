@@ -1,7 +1,7 @@
 import type { Card } from './types'
 import { useStore } from './store'
 import { dayKey } from './stats'
-import { toast } from './ui'
+import { toast } from './notify'
 
 /**
  * Rappels de tournage : la veille et le jour même, un message dans l'appli et, si autorisé,
