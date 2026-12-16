@@ -6,7 +6,7 @@ import { Board } from './components/Board'
 import { NewCardDialog } from './components/NewCardDialog'
 import { AccountMenu, AuthScreen } from './components/Account'
 import { UpdatePrompt } from './components/UpdatePrompt'
-import { exportBackup, remindBackup } from './backup'
+import { exportBackup } from './backup'
 import { startReminders } from './reminders'
 import { matches, terms, useSearch } from './search'
 import { CommandPalette, type Command } from './components/CommandPalette'
@@ -67,13 +67,11 @@ export default function App() {
   // avec Firebase : écran de connexion tant qu'on n'est pas connecté et synchronisé
   const localMode = useCloud((s) => s.local)
   const gate = cloudEnabled && !localMode && (!cloudUser || !cloudReady)
-  // rappel de sauvegarde, une fois le studio ouvert
+  // rappels de tournage (veille et jour J), une fois le studio ouvert
   useEffect(() => {
     if (gate) return
-    const t = setTimeout(remindBackup, 4000)
-    // rappels de tournage (veille et jour J)
     const r = setTimeout(startReminders, 2500)
-    return () => (clearTimeout(t), clearTimeout(r))
+    return () => clearTimeout(r)
   }, [gate])
 
   // la saisie reste fluide : la liste suit juste après, en tâche de fond
@@ -291,7 +289,6 @@ export default function App() {
           </Suspense>
         )}
       </AnimatePresence>
-      <RemoteControl />
       <AnimatePresence>{!!palette && <CommandPalette key={palette} actions={actions} onClose={() => setPalette(0)} />}</AnimatePresence>
       <AnimatePresence>
         {stats && (
@@ -315,8 +312,12 @@ export default function App() {
         )}
       </AnimatePresence>
       <AnimatePresence>{gate && <AuthScreen />}</AnimatePresence>
-      <Toasts />
-      <UpdatePrompt />
+      {/* pastilles du bas, empilées dans une seule colonne pour ne jamais se recouvrir */}
+      <div className="dock">
+        <Toasts />
+        <UpdatePrompt />
+        <RemoteControl />
+      </div>
     </>
   )
 }

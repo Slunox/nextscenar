@@ -1,11 +1,9 @@
 /**
- * Sauvegarde JSON de toutes les fiches, et rappel quand la dernière date un peu.
+ * Sauvegarde JSON de toutes les fiches.
  */
 import { useStore } from './store'
-import { toast } from './notify'
 
 const LAST_KEY = 'nextscenar-last-backup'
-const NAG_KEY = 'nextscenar-backup-nag'
 const DAY = 24 * 60 * 60 * 1000
 
 export function exportBackup() {
@@ -27,19 +25,4 @@ export function backupLabel() {
   if (!at) return 'Jamais sauvegardé sur ce navigateur'
   const days = Math.floor((Date.now() - at) / DAY)
   return days === 0 ? 'Dernière sauvegarde aujourd’hui' : `Dernière sauvegarde il y a ${days} jour${days > 1 ? 's' : ''}`
-}
-
-/** Une fois par semaine au plus : si la dernière sauvegarde a plus de 30 jours et qu'il y a de quoi perdre */
-export function remindBackup() {
-  const cards = useStore.getState().cards
-  if (cards.length < 3) return
-  const now = Date.now()
-  if (now - lastBackup() < 30 * DAY) return
-  if (now - (Number(localStorage.getItem(NAG_KEY)) || 0) < 7 * DAY) return
-  localStorage.setItem(NAG_KEY, String(now))
-  toast(
-    <>💾 {lastBackup() ? 'Ta dernière sauvegarde date de plus d’un mois.' : 'Pense à sauvegarder tes fiches de temps en temps.'}</>,
-    { label: 'Exporter', run: exportBackup },
-    10000,
-  )
 }

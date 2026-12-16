@@ -75,6 +75,24 @@ export function Prompter({ card }: { card: Card }) {
   const pos = useRef(0)
   const started = useRef(false)
 
+  // les pastilles du bas (.dock) passent au-dessus de la barre de commandes, quelle que soit sa hauteur
+  const hud = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = hud.current
+    if (!el) return
+    const root = document.documentElement.style
+    const lift = () => root.setProperty('--dock-lift', `${Math.round(el.offsetHeight + parseFloat(getComputedStyle(el).bottom) + 10)}px`)
+    lift()
+    const ro = new ResizeObserver(lift)
+    ro.observe(el)
+    window.addEventListener('resize', lift)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', lift)
+      root.removeProperty('--dock-lift')
+    }
+  }, [])
+
   const { prompterFont: font, prompterSpeed: speed, prompterMirror: mirror, prompterWidth: width } = settings
   // Téléphone : le réglage (partagé avec l'ordinateur) est réduit pour tenir sur un petit écran.
   const mobile = useIsMobile()
@@ -382,7 +400,7 @@ export function Prompter({ card }: { card: Card }) {
       </div>
       <div className="prompter-fade bottom" />
 
-      <div className="prompter-hud" onClick={(e) => e.stopPropagation()}>
+      <div className="prompter-hud" ref={hud} onClick={(e) => e.stopPropagation()}>
         <div className="grp">
           <button className="btn ghost icon" title="Recommencer (Début)" onClick={restart}>
             <RotateCcw size={17} />

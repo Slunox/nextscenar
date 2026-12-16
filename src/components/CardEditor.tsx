@@ -204,7 +204,11 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
               </button>
             </div>
             <div className="grow">
-              <input className="title-input" value={card.title} onChange={(e) => updateCard(card.id, { title: e.target.value })} />
+              {mobile ? (
+                <TitleArea value={card.title} onChange={(title) => updateCard(card.id, { title })} />
+              ) : (
+                <input className="title-input" value={card.title} onChange={(e) => updateCard(card.id, { title: e.target.value })} />
+              )}
               <div className="hero-facts">
                 {m ? (
                   <>
@@ -375,5 +379,31 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
       </AnimatePresence>
       <AnimatePresence>{!!history && <HistoryDialog key={history} card={card} onClose={() => setHistory(0)} />}</AnimatePresence>
     </motion.div>
+  )
+}
+
+/** Téléphone : le titre passe à la ligne au lieu d'être coupé (la zone grandit avec le texte). */
+function TitleArea({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [value])
+  return (
+    <textarea
+      ref={ref}
+      className="title-input title-area"
+      rows={1}
+      value={value}
+      onChange={(e) => onChange(e.target.value.replace(/\n/g, ' '))}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault()
+          e.currentTarget.blur()
+        }
+      }}
+    />
   )
 }
