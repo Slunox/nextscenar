@@ -1,4 +1,5 @@
 import { StrictMode } from 'react'
+import { MotionConfig } from 'motion/react'
 import { createRoot } from 'react-dom/client'
 // polices embarquées (plus de Google Fonts) : l'appli s'affiche pareil hors ligne
 import '@fontsource/inter/latin-400.css'
@@ -13,12 +14,17 @@ import './index.css'
 import App from './App.tsx'
 import { startCloud } from './cloud'
 import { startHistory } from './history'
+import { applySavedTheme } from './theme'
 
+applySavedTheme()
 startCloud()
 startHistory()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {/* « Réduire les animations » du système : les animations deviennent de simples fondus */}
+    <MotionConfig reducedMotion="user">
+      <App />
+    </MotionConfig>
   </StrictMode>,
 )

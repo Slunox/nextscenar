@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { Card, MediaInfo, Section, StatusId } from './types'
 import { getCategory } from './templates'
+import type { ThemePref } from './theme'
 
 /**
  * Cache local (localStorage) ; avec Firebase configuré, src/sync.ts synchronise ce store avec Firestore.
@@ -18,6 +19,8 @@ export interface Settings {
   prompterSpeed: number
   prompterMirror: boolean
   prompterWidth: number
+  /** apparence de l'interface (sombre par défaut) */
+  theme?: ThemePref
 }
 
 interface State {

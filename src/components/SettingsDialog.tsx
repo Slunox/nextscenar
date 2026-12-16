@@ -96,6 +96,22 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           </div>
         </div>
         <div className="field">
+          <label>Apparence</label>
+          <div className="segmented" role="radiogroup" aria-label="Apparence">
+            {(
+              [
+                ['dark', 'Sombre'],
+                ['light', 'Clair'],
+                ['system', 'Comme le système'],
+              ] as const
+            ).map(([v, label]) => (
+              <button key={v} role="radio" aria-checked={(settings.theme ?? 'dark') === v} className={(settings.theme ?? 'dark') === v ? 'on' : ''} onClick={() => update({ theme: v })}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
           <label>Débit de parole : {settings.wpm} mots / minute</label>
           <input type="range" min={100} max={230} step={5} value={settings.wpm} onChange={(e) => update({ wpm: Number(e.target.value) })} />
           <span className="hint">Sert à estimer la durée de tes vidéos (≈ 150-170 pour un débit YouTube classique).</span>

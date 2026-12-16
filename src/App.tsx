@@ -1,12 +1,15 @@
 import { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, Plus, Search, Settings, Sparkles } from 'lucide-react'
+import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, Download, Moon, Plus, Search, Settings, Sparkles, Sun } from 'lucide-react'
 import { Logo } from './components/Logo'
 import { Board } from './components/Board'
 import { NewCardDialog } from './components/NewCardDialog'
 import { AccountMenu, AuthScreen } from './components/Account'
 import { UpdatePrompt } from './components/UpdatePrompt'
-import { remindBackup } from './backup'
+import { exportBackup, remindBackup } from './backup'
+import { CommandPalette, type Command } from './components/CommandPalette'
+import { Welcome } from './components/Welcome'
+import { applyTheme, resolveTheme } from './theme'
 import { cloudEnabled, useCloud } from './cloud'
 import { useTagFilter } from './tags'
 import { TagFilter } from './components/TagFilter'
@@ -55,9 +58,13 @@ export default function App() {
   const tag = useTagFilter((s) => s.tag)
   const [newIn, setNewIn] = useState<StatusId | null>(null)
   const [settings, setSettings] = useState(false)
+  // 0 : fermée ; sinon une clé neuve à chaque ouverture (jamais l'ancienne palette en train de se fermer)
+  const [palette, setPalette] = useState(0)
   const [view, setView] = useState<'board' | 'calendar'>(() => (localStorage.getItem('nextscenar-view') === 'calendar' ? 'calendar' : 'board'))
   useEffect(() => localStorage.setItem('nextscenar-view', view), [view])
   useEffect(preloadScreens, [])
+  const themePref = useStore((s) => s.settings.theme)
+  useEffect(() => applyTheme(themePref), [themePref])
   const searchRef = useRef<HTMLInputElement>(null)
   const cloudUser = useCloud((s) => s.user)
   const cloudReady = useCloud((s) => s.ready)
@@ -81,18 +88,49 @@ export default function App() {
   const openCard = cards.find((c) => c.id === openId)
   const prompterCard = cards.find((c) => c.id === prompterId)
 
+  // Ctrl + K : palette de commandes, même en pleine écriture
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && !gate && !prompterId) {
+        e.preventDefault()
+        setPalette((p) => (p ? 0 : Date.now()))
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [gate, prompterId])
+
   // raccourcis globaux
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable=true]')
-      if (typing || gate || openId || prompterId || newIn || settings) return
+      if (typing || gate || openId || prompterId || newIn || settings || !!palette) return
       if (e.key === 'n' || e.key === 'N') (e.preventDefault(), setNewIn('idea'))
       if (e.key === 'c' || e.key === 'C') setView((v) => (v === 'board' ? 'calendar' : 'board'))
-      if (e.key === '/' || ((e.ctrlKey || e.metaKey) && e.key === 'k')) (e.preventDefault(), searchRef.current?.focus())
+      if (e.key === '/') (e.preventDefault(), searchRef.current?.focus())
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openId, prompterId, newIn, settings, gate])
+  }, [openId, prompterId, newIn, settings, gate, palette])
+
+  const themeNow = resolveTheme(themePref)
+  const actions = useMemo<Command[]>(
+    () => [
+      { id: 'new', label: 'Nouvelle fiche', hint: 'N', icon: <Plus size={16} />, keywords: 'créer ajouter', run: () => setNewIn('idea') },
+      { id: 'board', label: 'Vue Kanban', hint: 'C', icon: <Columns3 size={16} />, keywords: 'tableau colonnes', run: () => (useStore.getState().setOpenCard(null), setView('board')) },
+      { id: 'calendar', label: 'Vue Calendrier', hint: 'C', icon: <CalendarDays size={16} />, keywords: 'planning dates tournage', run: () => (useStore.getState().setOpenCard(null), setView('calendar')) },
+      {
+        id: 'theme',
+        label: themeNow === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre',
+        icon: themeNow === 'dark' ? <Sun size={16} /> : <Moon size={16} />,
+        keywords: 'apparence couleurs mode nuit jour theme thème clair sombre light dark',
+        run: () => useStore.getState().updateSettings({ theme: themeNow === 'dark' ? 'light' : 'dark' }),
+      },
+      { id: 'backup', label: 'Exporter une sauvegarde (JSON)', icon: <Download size={16} />, keywords: 'sauvegarde backup export', run: exportBackup },
+      { id: 'settings', label: 'Réglages', icon: <Settings size={16} />, keywords: 'options tmdb débit', run: () => setSettings(true) },
+    ],
+    [themeNow],
+  )
 
   const toShoot = cards.filter((c) => c.status === 'ready')
   const inProgress = cards.filter((c) => ['idea', 'writing', 'ready'].includes(c.status))
@@ -214,6 +252,7 @@ export default function App() {
           </div>
         </div>
 
+        {cards.length === 0 && <Welcome onCreate={() => setNewIn('idea')} onImport={() => setSettings(true)} />}
         {view === 'board' ? (
           <Board cards={filtered} onAdd={(s) => setNewIn(s)} />
         ) : (
@@ -242,6 +281,7 @@ export default function App() {
           </Suspense>
         )}
       </AnimatePresence>
+      <AnimatePresence>{!!palette && <CommandPalette key={palette} actions={actions} onClose={() => setPalette(0)} />}</AnimatePresence>
       <AnimatePresence>
         {settings && (
           <Suspense key="settings" fallback={null}>
