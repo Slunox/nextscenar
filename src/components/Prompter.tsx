@@ -22,7 +22,7 @@ import type { Card } from '../types'
 import { countWords, formatDuration, useStore } from '../store'
 import { useIsMobile } from '../useMobile'
 import { toast } from '../notify'
-import { deviceId, publishHost, useRemote, type RemoteCmd } from '../remote'
+import { HEARTBEAT_MS, deviceId, publishHost, useRemote, type RemoteCmd } from '../remote'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 /** écart signé, « +12 s » / « −1:05 » */
@@ -62,6 +62,8 @@ export function Prompter({ card }: { card: Card }) {
   const [frac, setFrac] = useState(0)
   // incrémenté à chaque « Recommencer » : la télécommande reçoit aussitôt le chrono remis à zéro
   const [epoch, setEpoch] = useState(0)
+  // identifiant de cette ouverture du prompteur, pour la télécommande
+  const [session] = useState(() => Math.random().toString(36).slice(2, 10))
   // valeurs courantes pour les minuteries et la télécommande (mises à jour après chaque rendu)
   const curRef = useRef(0)
   const elapsedRef = useRef(0)
@@ -245,12 +247,22 @@ export function Prompter({ card }: { card: Card }) {
   useEffect(() => {
     if (!remoteOn) return
     const publish = () =>
-      publishHost({ title: card.title, sections: titles.split('\n'), current: curRef.current, playing, speed, elapsed: Math.round(elapsedRef.current), rehearse })
-    publish()
-    // signe de vie : sans nouvelles depuis 3 min, le téléphone considère le prompteur fermé
-    const beat = setInterval(publish, 60_000)
-    return () => clearInterval(beat)
-  }, [remoteOn, card.title, titles, current, playing, speed, rehearse, epoch])
+      publishHost({ session, title: card.title, sections: titles.split('\n'), current: curRef.current, playing, speed, elapsed: Math.round(elapsedRef.current), rehearse })
+    if (document.visibilityState === 'visible') publish()
+    // signe de vie régulier : sans nouvelles, le téléphone considère le prompteur fermé
+    const beat = setInterval(() => document.visibilityState === 'visible' && publish(), HEARTBEAT_MS)
+    // appli mise en arrière-plan (étape par laquelle passe une appli qu'on tue) : le téléphone
+    // est prévenu tout de suite ; de retour au premier plan, le prompteur se réannonce
+    const onVisibility = () => (document.visibilityState === 'visible' ? publish() : publishHost(null))
+    const onHide = () => publishHost(null)
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      clearInterval(beat)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', onHide)
+    }
+  }, [remoteOn, session, card.title, titles, current, playing, speed, rehearse, epoch])
   useEffect(() => () => publishHost(null), [])
 
   const actions = useRef<Record<RemoteCmd, () => void> | null>(null)

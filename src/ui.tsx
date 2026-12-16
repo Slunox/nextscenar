@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { X } from 'lucide-react'
 import { useToasts } from './notify'
 
 export function Toasts() {
@@ -28,6 +29,9 @@ export function Toasts() {
                 {t.action.label}
               </button>
             )}
+            <button className="toast-close" onClick={() => useToasts.setState((s) => ({ list: s.list.filter((x) => x.id !== t.id) }))} aria-label="Fermer le message" title="Fermer">
+              <X size={14} />
+            </button>
           </motion.div>
         ))}
       </AnimatePresence>

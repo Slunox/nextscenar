@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ChevronsLeft, ChevronsRight, Minus, Pause, Play, Plus, RotateCcw, Smartphone, X } from 'lucide-react'
-import { liveHost, sendCommand, useRemote, type RemoteCmd, type RemoteHost } from '../remote'
+import { leftover, liveHost, publishHost, sendCommand, useRemote, type RemoteCmd, type RemoteHost } from '../remote'
 import { useStore } from '../store'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
@@ -26,21 +26,35 @@ export function RemoteControl() {
   const raw = useRemote((s) => s.host)
   const busy = useStore((s) => !!s.prompterCardId)
   const [open, setOpen] = useState(false)
+  // pastille fermée à la main pour ce prompteur-là
+  const [dismissed, setDismissed] = useState<string | null>(null)
   // revérifie régulièrement : un prompteur qui ne donne plus de nouvelles disparaît
   const [, tick] = useState(0)
   useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000)
+    const t = setInterval(() => tick((n) => n + 1), 5_000)
     return () => clearInterval(t)
   }, [])
+  // prompteur de cet appareil resté affiché ailleurs (appli tuée) : on l'efface pour les autres
+  useEffect(() => {
+    if (!busy && leftover(raw)) publishHost(null)
+  }, [raw, busy])
   const host = liveHost(raw)
   const shown = host && !busy
+  const key = host ? `${host.host}:${host.session ?? ''}` : ''
 
   return (
     <AnimatePresence>
       {shown && !open && (
-        <motion.button key="pill" className="remote-pill" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} onClick={() => setOpen(true)}>
-          <Smartphone size={16} /> Télécommande du prompteur
-        </motion.button>
+        dismissed !== key && (
+          <motion.div key="pill" className="remote-pill" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }}>
+            <button className="remote-pill-open" onClick={() => setOpen(true)}>
+              <Smartphone size={16} /> Télécommande du prompteur
+            </button>
+            <button className="remote-pill-close" onClick={() => setDismissed(key)} aria-label="Masquer la télécommande" title="Masquer">
+              <X size={15} />
+            </button>
+          </motion.div>
+        )
       )}
       {shown && open && <Pad key="pad" host={host} onClose={() => setOpen(false)} />}
     </AnimatePresence>

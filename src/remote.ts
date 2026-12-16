@@ -12,6 +12,8 @@ export type RemoteCmd = 'toggle' | 'next' | 'prev' | 'faster' | 'slower' | 'rest
 export interface RemoteHost {
   /** appareil qui affiche le prompteur */
   host: string
+  /** ouverture du prompteur (une pastille fermée à la main ne revient qu'au prochain prompteur) */
+  session?: string
   title: string
   sections: string[]
   current: number
@@ -30,17 +32,24 @@ export interface RemoteCommand {
   at: number
 }
 
-/** au-delà, un prompteur qui ne donne plus de nouvelles est considéré comme fermé */
-export const STALE_MS = 3 * 60_000
+/** le prompteur redonne de ses nouvelles à ce rythme… */
+export const HEARTBEAT_MS = 20_000
+/** …et sans nouvelles depuis ce délai (appli tuée, plus de réseau), il est considéré comme fermé.
+ *  Large marge : un onglet en arrière-plan ne réveille ses minuteries qu'une fois par minute. */
+export const STALE_MS = 90_000
 
-/** identifiant de cet onglet */
+/**
+ * Identifiant de cet appareil (de ce navigateur), conservé quand l'appli est fermée puis rouverte :
+ * un appareil ne se propose jamais de piloter son propre prompteur.
+ */
 export const deviceId = (() => {
+  const make = () => Math.random().toString(36).slice(2, 10)
   try {
-    let id = sessionStorage.getItem('nextscenar-device')
-    if (!id) sessionStorage.setItem('nextscenar-device', (id = Math.random().toString(36).slice(2, 10)))
+    let id = localStorage.getItem('nextscenar-device')
+    if (!id) localStorage.setItem('nextscenar-device', (id = make()))
     return id
   } catch {
-    return Math.random().toString(36).slice(2, 10)
+    return make()
   }
 })()
 
@@ -58,6 +67,9 @@ export const useRemote = create<RemoteState>(() => ({ host: null, command: null,
 
 /** un prompteur tourne sur un autre appareil, et il est récent */
 export const liveHost = (h: RemoteHost | null, now = Date.now()) => (h && h.host !== deviceId && now - h.at < STALE_MS ? h : null)
+
+/** état laissé par cet appareil-ci (appli tuée sans avoir pu prévenir) : à effacer */
+export const leftover = (h: RemoteHost | null, now = Date.now()) => !!h && h.host === deviceId && now - h.at > 2 * HEARTBEAT_MS
 
 export function publishHost(state: Omit<RemoteHost, 'host' | 'at'> | null) {
   const w = useRemote.getState().write
