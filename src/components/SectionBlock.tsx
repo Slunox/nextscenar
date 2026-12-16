@@ -60,7 +60,8 @@ export function SectionBlock({
 
   // synchronise si le contenu change hors de l'éditeur (insertion du synopsis, import…)
   useEffect(() => {
-    if (!editor || editor.isFocused) return
+    // éditeur détruit (remontage pendant un chargement à la demande) : rien à synchroniser
+    if (!editor || editor.isDestroyed || editor.isFocused) return
     const cur = editor.isEmpty ? '' : editor.getHTML()
     if (cur !== section.content) editor.commands.setContent(section.content, { emitUpdate: false })
   }, [editor, section.content])
