@@ -60,6 +60,8 @@ export function Prompter({ card }: { card: Card }) {
   const times = useRef<number[]>([])
   // part du texte déjà défilée (0 → 1), pour le temps restant
   const [frac, setFrac] = useState(0)
+  // incrémenté à chaque « Recommencer » : la télécommande reçoit aussitôt le chrono remis à zéro
+  const [epoch, setEpoch] = useState(0)
   // valeurs courantes pour les minuteries et la télécommande (mises à jour après chaque rendu)
   const curRef = useRef(0)
   const elapsedRef = useRef(0)
@@ -182,6 +184,7 @@ export function Prompter({ card }: { card: Card }) {
   }
 
   const restart = () => {
+    setEpoch((n) => n + 1)
     setPlaying(false)
     started.current = false
     setElapsed(0)
@@ -247,7 +250,7 @@ export function Prompter({ card }: { card: Card }) {
     // signe de vie : sans nouvelles depuis 3 min, le téléphone considère le prompteur fermé
     const beat = setInterval(publish, 60_000)
     return () => clearInterval(beat)
-  }, [remoteOn, card.title, titles, current, playing, speed, rehearse])
+  }, [remoteOn, card.title, titles, current, playing, speed, rehearse, epoch])
   useEffect(() => () => publishHost(null), [])
 
   const actions = useRef<Record<RemoteCmd, () => void> | null>(null)
