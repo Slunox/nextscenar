@@ -8,6 +8,7 @@ import {
   useDroppable,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragOverEvent,
   type DragStartEvent,
   type DropAnimation,
@@ -20,7 +21,7 @@ import { STATUSES, getStatus } from '../templates'
 import { cardWords, formatDuration, useStore } from '../store'
 import { CardView, SortableCard } from './KanbanCard'
 import { burst, toast } from '../notify'
-import { useDragSensors } from '../useMobile'
+import { useDragSensors, useIsMobile } from '../useMobile'
 
 // Dépôt : la carte glisse à sa place pendant qu’elle se redresse (classe .dropping)
 const dropAnimation: DropAnimation = {
@@ -115,6 +116,41 @@ export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusI
     if (col) boardRef.current!.scrollTo({ left: col.offsetLeft - boardRef.current!.offsetLeft - 14, behavior: 'smooth' })
   }
 
+  /*
+   * Téléphone : une colonne prend tout l'écran, donc le défilement automatique de dnd-kit
+   * (qui accélère dès qu'on approche du bord) filait jusqu'à la première ou la dernière colonne.
+   * À la place : fiche tenue contre le bord un court instant → on passe à la colonne voisine, une seule.
+   */
+  const mobile = useIsMobile()
+  const edge = useRef({ x: -1, dir: 0, since: 0, flipped: 0, timer: 0 })
+  const onMove = (e: DragMoveEvent) => {
+    const start = e.activatorEvent as TouchEvent | MouseEvent
+    const x0 = 'touches' in start ? (start.touches[0]?.clientX ?? 0) : start.clientX
+    edge.current.x = x0 + e.delta.x
+  }
+  const edgeTick = () => {
+    const ed = edge.current
+    const now = Date.now()
+    const dir = ed.x < 0 ? 0 : ed.x < 40 ? -1 : ed.x > innerWidth - 40 ? 1 : 0
+    if (dir !== ed.dir) {
+      ed.dir = dir
+      ed.since = now
+      return
+    }
+    if (!dir || now - ed.since < 400 || now - ed.flipped < 900) return
+    const el = boardRef.current
+    const col = el?.querySelector<HTMLElement>('.col')
+    if (!el || !col) return
+    const i = Math.round(el.scrollLeft / (col.offsetWidth + 14)) + dir
+    if (i < 0 || i >= STATUSES.length) return
+    ed.flipped = now
+    goCol(i)
+  }
+  const edgeStop = () => {
+    clearInterval(edge.current.timer)
+    edge.current = { x: -1, dir: 0, since: 0, flipped: 0, timer: 0 }
+  }
+
   const byStatus = useMemo(() => {
     const m = Object.fromEntries(STATUSES.map((s) => [s.id, [] as Card[]])) as Record<StatusId, Card[]>
     cards.forEach((c) => m[c.status]?.push(c))
@@ -132,6 +168,10 @@ export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusI
 
   const onStart = (e: DragStartEvent) => {
     setActiveId(String(e.active.id))
+    if (mobile) {
+      edgeStop()
+      edge.current.timer = window.setInterval(edgeTick, 100)
+    }
     startStatus.current = statusOf(e.active.id)
     const track = (ev: PointerEvent) => (lastPointer.current = { x: ev.clientX, y: ev.clientY })
     window.addEventListener('pointermove', track)
@@ -150,6 +190,7 @@ export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusI
 
   const onEnd = ({ active, over }: DragEndEvent) => {
     const id = String(active.id)
+    edgeStop()
     setActiveId(null)
     setOverStatus(null)
     if (over && !String(over.id).startsWith('col:') && over.id !== active.id) {
@@ -180,9 +221,13 @@ export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusI
       sensors={sensors}
       collisionDetection={collision}
       onDragStart={onStart}
+      onDragMove={onMove}
+      // téléphone : pas de défilement automatique en largeur (voir onMove), seulement dans la colonne
+      autoScroll={mobile ? { canScroll: (el) => el !== boardRef.current } : undefined}
       onDragOver={onOver}
       onDragEnd={onEnd}
       onDragCancel={() => {
+        edgeStop()
         setActiveId(null)
         setOverStatus(null)
       }}
