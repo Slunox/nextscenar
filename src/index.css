@@ -1111,3 +1111,10 @@ button.sync-pill.local:hover { color: var(--strong); border-color: var(--line-2)
 .remote-pill-close:hover { background: rgba(0,0,0,.3); }
 .toast-close { margin: -4px -8px -4px 2px; color: var(--muted); }
 .toast-close:hover { color: var(--text); background: rgba(var(--ink),.08); }
+
+/* dictée vocale d'une section */
+.toolbar button.mic.live { background: rgba(255,77,109,.18); color: #ff4d6d; }
+.dictating { display: flex; align-items: center; gap: 8px; margin: 6px 14px 0 44px; padding: 6px 10px; border-radius: 8px; background: rgba(255,77,109,.08); color: var(--muted); font-size: 13px; font-style: italic; }
+.rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff4d6d; flex: none; animation: rec-pulse 1.2s ease-in-out infinite; }
+@keyframes rec-pulse { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }

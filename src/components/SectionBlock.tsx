@@ -3,6 +3,7 @@ import { useEditor, EditorContent, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import Highlight from '@tiptap/extension-highlight'
 import Placeholder from '@tiptap/extension-placeholder'
+import { Selection } from '@tiptap/pm/state'
 import {
   Bold,
   ChevronDown,
@@ -16,6 +17,8 @@ import {
   Italic,
   List,
   ListOrdered,
+  Mic,
+  MicOff,
   Quote,
   Strikethrough,
   Trash2,
@@ -26,6 +29,7 @@ import { motion } from 'motion/react'
 import type { Section } from '../types'
 import { countWords, formatDuration, useStore } from '../store'
 import { ConflictBanner } from './ConflictBanner'
+import { dictationSupported, spokenToPieces, startDictation, stopDictation, useDictation } from '../dictation'
 
 export function SectionBlock({
   cardId,
@@ -47,6 +51,8 @@ export function SectionBlock({
   const addSection = useStore((s) => s.addSection)
   const wpm = useStore((s) => s.settings.wpm)
   const words = countWords(section.content)
+  const dictating = useDictation((s) => s.active === section.id)
+  const interim = useDictation((s) => (s.active === section.id ? s.interim : ''))
 
   const editor = useEditor({
     extensions: [
@@ -65,6 +71,22 @@ export function SectionBlock({
     const cur = editor.isEmpty ? '' : editor.getHTML()
     if (cur !== section.content) editor.commands.setContent(section.content, { emitUpdate: false })
   }, [editor, section.content])
+
+  // dictée : chaque phrase reconnue s'insère au curseur (à la fin du texte si on n'y a pas cliqué)
+  const insertSpoken = (phrase: string) => {
+    if (!editor || editor.isDestroyed) return
+    const $from = editor.state.selection.$from
+    const before = $from.parent.textBetween(0, $from.parentOffset, undefined, ' ')
+    let chain = editor.chain()
+    for (const p of spokenToPieces(phrase, before)) chain = typeof p === 'string' ? chain.insertContent({ type: 'text', text: p }) : chain.splitBlock()
+    chain.run()
+  }
+  const toggleDictation = () => {
+    if (dictating) return stopDictation(section.id)
+    if (editor && !editor.isDestroyed && !editor.isFocused) editor.view.dispatch(editor.state.tr.setSelection(Selection.atEnd(editor.state.doc)))
+    startDictation(section.id, insertSpoken)
+  }
+  useEffect(() => () => stopDictation(section.id), [section.id])
 
   const st = useEditorState({
     editor,
@@ -187,7 +209,27 @@ export function SectionBlock({
             </button>
           </span>
         ))}
+        {dictationSupported() && (
+          <>
+            <span className="sep" />
+            <button
+              className={`mic${dictating ? ' live' : ''}`}
+              title={dictating ? 'Arrêter la dictée' : 'Dicter le texte de cette section'}
+              aria-pressed={dictating}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={toggleDictation}
+            >
+              {dictating ? <MicOff size={14} /> : <Mic size={14} />}
+            </button>
+          </>
+        )}
       </div>
+      {dictating && (
+        <div className="dictating" aria-live="polite">
+          <span className="rec-dot" />
+          {interim || 'Je t’écoute… dis « virgule », « point » ou « à la ligne » pour la ponctuation'}
+        </div>
+      )}
       <div className="prose">
         <EditorContent editor={editor} />
       </div>
