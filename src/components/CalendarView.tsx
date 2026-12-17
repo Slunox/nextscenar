@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -265,12 +265,32 @@ function DesktopCalendar({ cards }: { cards: Card[] }) {
 }
 
 // ============================================================
-// Téléphone : mois compact (une pastille par fiche), puis la liste du jour touché
-// et les fiches sans date, qu'un bouton planifie sur ce jour (pas de glisser-déposer).
+// Téléphone : mois compact (une pastille par fiche), puis la liste « À venir ».
+// Les fiches sans date attendent dans un bandeau : il ouvre une feuille où l'on choisit
+// la fiche, puis on touche un jour du mois pour la planifier (pas de glisser-déposer).
 // ============================================================
-const shortDate = (s: string) => parse(s).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+const DAY_MS = 24 * 60 * 60 * 1000
+/** « aujourd'hui », « demain », « dans 5 j » */
+const relDay = (d: string, today: string) => {
+  const n = Math.round((parse(d).getTime() - parse(today).getTime()) / DAY_MS)
+  return n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : `dans ${n} j`
+}
+/** lignes « À venir » visibles avant « Afficher tout » */
+const SOON = 6
 
-function PhoneRow({ card, action }: { card: Card; action?: ReactNode }) {
+function PhoneRow({
+  card,
+  action,
+  lead,
+  onOpen,
+  className = '',
+}: {
+  card: Card
+  action?: ReactNode
+  lead?: ReactNode
+  onOpen?: () => void
+  className?: string
+}) {
   const setOpen = useStore((s) => s.setOpenCard)
   const status = getStatus(card.status)
   const cat = getCategory(card.categoryId)
@@ -281,11 +301,11 @@ function PhoneRow({ card, action }: { card: Card; action?: ReactNode }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.96 }}
       transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-      className="pcal-row"
+      className={`pcal-row ${className}`}
       style={{ ['--s' as string]: status.color, ['--cat' as string]: cat.color }}
     >
-      <button className="pcal-open" onClick={() => setOpen(card.id)}>
-        {card.media?.poster ? <span className="pcal-poster" style={{ backgroundImage: `url("${card.media.poster}")` }} /> : <span className="pcal-emoji">{cat.emoji}</span>}
+      <button className="pcal-open" onClick={onOpen ?? (() => setOpen(card.id))}>
+        {lead ?? (card.media?.poster ? <span className="pcal-poster" style={{ backgroundImage: `url("${card.media.poster}")` }} /> : <span className="pcal-emoji">{cat.emoji}</span>)}
         <span className="pcal-txt">
           <b>{card.title || 'Sans titre'}</b>
           <span className="pcal-status">
@@ -300,15 +320,34 @@ function PhoneRow({ card, action }: { card: Card; action?: ReactNode }) {
   )
 }
 
+/** Pavé date d'une ligne « À venir » : jour de la semaine et numéro */
+function DateBlock({ date }: { date: string }) {
+  const d = parse(date)
+  return (
+    <span className="pcal-date" aria-hidden="true">
+      <small>{d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '')}</small>
+      <b>{d.getDate()}</b>
+    </span>
+  )
+}
+
 function PhoneCalendar({ cards }: { cards: Card[] }) {
   const updateCard = useStore((s) => s.updateCard)
   const today = useToday()
-  const [selected, setSelected] = useState(today)
+  // jour touché dans le mois (null : seulement « À venir »)
+  const [selected, setSelected] = useState<string | null>(null)
   const [cursor, setCursor] = useState(() => {
     const n = new Date()
     return new Date(n.getFullYear(), n.getMonth(), 1)
   })
   const [dir, setDir] = useState(0)
+  // feuille « Sans date » ouverte, et fiche dont on choisit le jour
+  const [sheet, setSheet] = useState(false)
+  const [picking, setPicking] = useState<string | null>(null)
+  // fiche tout juste planifiée : surlignée un instant dans « À venir »
+  const [fresh, setFresh] = useState<string | null>(null)
+  const [showAll, setShowAll] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
   const monthKey = iso(cursor).slice(0, 7)
 
   // 5 ou 6 semaines, en commençant le lundi
@@ -324,24 +363,38 @@ function PhoneCalendar({ cards }: { cards: Card[] }) {
     cards.forEach((c) => c.shootDate && m.set(c.shootDate, [...(m.get(c.shootDate) ?? []), c]))
     return m
   }, [cards])
+  const upcoming = useMemo(
+    () => cards.filter((c) => c.shootDate && c.shootDate >= today && c.status !== 'published').sort((a, b) => a.shootDate!.localeCompare(b.shootDate!)),
+    [cards, today],
+  )
   const undated = cards.filter((c) => !c.shootDate && c.status !== 'published')
-  const dayCards = byDay.get(selected) ?? []
+  const pickingCard = picking ? undated.find((c) => c.id === picking) : undefined
+  const dayCards = selected ? (byDay.get(selected) ?? []) : []
+  const shown = showAll ? upcoming : upcoming.slice(0, SOON)
 
+  useEffect(() => {
+    if (!fresh) return
+    // la fiche planifiée vient se placer au milieu de l'écran, au-dessus du message « Annuler »
+    const r = requestAnimationFrame(() => root.current?.querySelector('.pcal-row.fresh')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+    const t = setTimeout(() => setFresh(null), 2600)
+    return () => {
+      cancelAnimationFrame(r)
+      clearTimeout(t)
+    }
+  }, [fresh])
+
+  const showMonthOf = (d: string) => {
+    if (d.startsWith(monthKey)) return
+    const p = parse(d)
+    setDir(d < monthKey ? -1 : 1)
+    setCursor(new Date(p.getFullYear(), p.getMonth(), 1))
+  }
   const go = (delta: number) => {
     setDir(delta)
     setCursor((c) => new Date(c.getFullYear(), c.getMonth() + delta, 1))
   }
-  const pick = (d: string) => {
-    setSelected(d)
-    if (!d.startsWith(monthKey)) {
-      const p = parse(d)
-      setDir(d < monthKey ? -1 : 1)
-      setCursor(new Date(p.getFullYear(), p.getMonth(), 1))
-    }
-  }
   const goToday = () => {
     setDir(today < monthKey ? -1 : 1)
-    pick(today)
     const n = new Date()
     setCursor(new Date(n.getFullYear(), n.getMonth(), 1))
   }
@@ -353,114 +406,239 @@ function PhoneCalendar({ cards }: { cards: Card[] }) {
       run: () => updateCard(card.id, { shootDate: prev }),
     })
   }
+  const closeSheet = () => {
+    setSheet(false)
+    setPicking(null)
+  }
+  const openSheet = () => {
+    setSelected(null)
+    setPicking(null)
+    setSheet(true)
+    // le mois reste visible au-dessus de la feuille
+    root.current?.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const pick = (d: string) => {
+    if (sheet) {
+      // feuille ouverte : un jour touché planifie la fiche choisie
+      if (!pickingCard) return
+      setDate(pickingCard, d)
+      setFresh(pickingCard.id)
+      showMonthOf(d)
+      closeSheet()
+      return
+    }
+    setSelected((s) => (s === d ? null : d))
+    showMonthOf(d)
+  }
 
   // glisser le doigt sur le mois : mois précédent / suivant
   const [touch, setTouch] = useState<{ x: number; y: number } | null>(null)
   const label = cursor.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })
 
   return (
-    <motion.div className="pcal" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 28 }}>
-      <div className="pcal-month">
-        <div className="pcal-toolbar">
-          <button className="btn icon ghost" onClick={() => go(-1)} aria-label="Mois précédent">
-            <ChevronLeft size={20} />
-          </button>
-          <h2 className="cal-title">{label}</h2>
-          <button className="btn icon ghost" onClick={() => go(1)} aria-label="Mois suivant">
-            <ChevronRight size={20} />
-          </button>
-          <button className="btn sm" onClick={goToday}>
-            Aujourd’hui
-          </button>
-        </div>
-        <div className="pcal-weekdays">
-          {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((w, i) => (
-            <span key={i}>{w}</span>
-          ))}
-        </div>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={monthKey}
-            className="pcal-grid"
-            initial={{ opacity: 0, x: dir * 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: dir * -40 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
-            onTouchStart={(e) => setTouch({ x: e.touches[0].clientX, y: e.touches[0].clientY })}
-            onTouchEnd={(e) => {
-              if (!touch) return
-              const dx = e.changedTouches[0].clientX - touch.x
-              const dy = e.changedTouches[0].clientY - touch.y
-              setTouch(null)
-              if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1)
-            }}
-          >
-            {days.map((d) => {
-              const list = byDay.get(d) ?? []
-              const cls = ['pcal-day', !d.startsWith(monthKey) && 'out', d === today && 'today', d === selected && 'sel', d < today && 'past'].filter(Boolean).join(' ')
-              return (
-                <button key={d} className={cls} onClick={() => pick(d)} aria-label={`${longDate(d)}${list.length ? `, ${list.length} fiche${list.length > 1 ? 's' : ''}` : ''}`}>
-                  <span className="n">{parse(d).getDate()}</span>
-                  <span className="dots">
-                    {list.slice(0, 3).map((c) => (
-                      <i key={c.id} style={{ background: getStatus(c.status).color }} />
-                    ))}
-                    {list.length > 3 && <small>+{list.length - 3}</small>}
-                  </span>
+    <>
+      <motion.div
+        ref={root}
+        className={`pcal${sheet ? ' with-sheet' : ''}`}
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+      >
+        <AnimatePresence initial={false}>
+          {sheet && (
+            <motion.div key="hint" className="pcal-hint" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+              <div>
+                <span>
+                  {pickingCard ? (
+                    <>
+                      Touche un jour pour planifier <b>« {pickingCard.title || 'Sans titre'} »</b>
+                    </>
+                  ) : (
+                    'Quelle fiche veux-tu planifier ?'
+                  )}
+                </span>
+                <button className="btn sm" onClick={closeSheet}>
+                  Annuler
                 </button>
-              )
-            })}
-          </motion.div>
+              </div>
+            </motion.div>
+          )}
         </AnimatePresence>
-      </div>
-
-      <section className="pcal-section">
-        <h3>
-          <span>{longDate(selected)}</span>
-          {selected === today && <em>Aujourd’hui</em>}
-          {dayCards.length > 0 && <small>{dayCards.length}</small>}
-        </h3>
-        <div className="pcal-list">
-          <AnimatePresence initial={false} mode="popLayout">
-            {dayCards.map((c) => (
-              <PhoneRow
-                key={c.id}
-                card={c}
-                action={
-                  <button className="btn ghost icon" onClick={() => setDate(c, undefined)} aria-label="Retirer la date" title="Retirer la date">
-                    <X size={16} />
-                  </button>
-                }
-              />
+        <div className={`pcal-month${sheet && !pickingCard ? ' dim' : ''}`}>
+          <div className="pcal-toolbar">
+            <button className="btn icon ghost" onClick={() => go(-1)} aria-label="Mois précédent">
+              <ChevronLeft size={20} />
+            </button>
+            <h2 className="cal-title">{label}</h2>
+            <button className="btn icon ghost" onClick={() => go(1)} aria-label="Mois suivant">
+              <ChevronRight size={20} />
+            </button>
+            <button className="btn sm" onClick={goToday}>
+              Aujourd’hui
+            </button>
+          </div>
+          <div className="pcal-weekdays">
+            {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((w, i) => (
+              <span key={i}>{w}</span>
             ))}
-          </AnimatePresence>
-          {!dayCards.length && <p className="pcal-empty">Rien de prévu ce jour-là.{undated.length ? ' Planifie une fiche sans date ci-dessous.' : ''}</p>}
-        </div>
-      </section>
-
-      <section className="pcal-section">
-        <h3>
-          <CalendarOff size={14} />
-          <span>Sans date</span>
-          <small>{undated.length}</small>
-        </h3>
-        <div className="pcal-list">
-          <AnimatePresence initial={false} mode="popLayout">
-            {undated.map((c) => (
-              <PhoneRow
-                key={c.id}
-                card={c}
-                action={
-                  <button className="btn sm pcal-plan" onClick={() => setDate(c, selected)} title={`Planifier le ${longDate(selected)}`}>
-                    <CalendarPlus size={14} /> {shortDate(selected)}
+          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={monthKey}
+              className="pcal-grid"
+              initial={{ opacity: 0, x: dir * 40 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: dir * -40 }}
+              transition={{ duration: 0.18, ease: 'easeOut' }}
+              onTouchStart={(e) => setTouch({ x: e.touches[0].clientX, y: e.touches[0].clientY })}
+              onTouchEnd={(e) => {
+                if (!touch) return
+                const dx = e.changedTouches[0].clientX - touch.x
+                const dy = e.changedTouches[0].clientY - touch.y
+                setTouch(null)
+                if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1)
+              }}
+            >
+              {days.map((d) => {
+                const list = byDay.get(d) ?? []
+                const free = !!pickingCard && d >= today && !list.length
+                const cls = ['pcal-day', !d.startsWith(monthKey) && 'out', d === today && 'today', d === selected && 'sel', d < today && 'past', free && 'free']
+                  .filter(Boolean)
+                  .join(' ')
+                return (
+                  <button
+                    key={d}
+                    className={cls}
+                    onClick={() => pick(d)}
+                    aria-label={
+                      pickingCard ? `Planifier le ${longDate(d)}` : `${longDate(d)}${list.length ? `, ${list.length} fiche${list.length > 1 ? 's' : ''}` : ''}`
+                    }
+                  >
+                    <span className="n">{parse(d).getDate()}</span>
+                    <span className="dots">
+                      {list.slice(0, 3).map((c) => (
+                        <i key={c.id} style={{ background: getStatus(c.status).color }} />
+                      ))}
+                      {list.length > 3 && <small>+{list.length - 3}</small>}
+                    </span>
                   </button>
-                }
-              />
-            ))}
+                )
+              })}
+            </motion.div>
           </AnimatePresence>
-          {!undated.length && <p className="pcal-empty">Tout est planifié 🎬</p>}
         </div>
-      </section>
-    </motion.div>
+
+        {selected && (
+          <section className="pcal-section">
+            <h3>
+              <span>{longDate(selected)}</span>
+              {selected === today && <em>Aujourd’hui</em>}
+              <button className="btn ghost icon sm" onClick={() => setSelected(null)} aria-label="Fermer ce jour" title="Fermer">
+                <X size={15} />
+              </button>
+            </h3>
+            <div className="pcal-list">
+              <AnimatePresence initial={false} mode="popLayout">
+                {dayCards.map((c) => (
+                  <PhoneRow
+                    key={c.id}
+                    card={c}
+                    action={
+                      <button className="btn ghost icon" onClick={() => setDate(c, undefined)} aria-label="Retirer la date" title="Retirer la date">
+                        <X size={16} />
+                      </button>
+                    }
+                  />
+                ))}
+              </AnimatePresence>
+              {!dayCards.length && <p className="pcal-empty">Rien de prévu ce jour-là.</p>}
+            </div>
+          </section>
+        )}
+
+        <section className="pcal-section">
+          <h3>
+            <span>À venir</span>
+            <small>{upcoming.length}</small>
+          </h3>
+          <div className="pcal-list">
+            <AnimatePresence initial={false} mode="popLayout">
+              {shown.map((c) => {
+                const soon = c.shootDate! <= iso(new Date(parse(today).getTime() + 2 * DAY_MS))
+                return (
+                  <PhoneRow
+                    key={c.id}
+                    card={c}
+                    className={fresh === c.id ? 'fresh' : ''}
+                    lead={<DateBlock date={c.shootDate!} />}
+                    action={<span className={`pcal-rel${soon ? ' soon' : ''}`}>{relDay(c.shootDate!, today)}</span>}
+                  />
+                )
+              })}
+            </AnimatePresence>
+            {!upcoming.length && <p className="pcal-empty">Aucun tournage prévu.{undated.length ? ' Planifie une fiche sans date ci-dessous.' : ''}</p>}
+            {upcoming.length > SOON && (
+              <button className="pcal-more" onClick={() => setShowAll((v) => !v)}>
+                {showAll ? 'Afficher moins' : `Afficher les ${upcoming.length} tournages`}
+              </button>
+            )}
+          </div>
+        </section>
+
+        {undated.length > 0 && !sheet && (
+          <button className="pcal-undated" onClick={openSheet}>
+            <CalendarOff size={18} />
+            <span>
+              {undated.length} fiche{undated.length > 1 ? 's' : ''} sans date
+            </span>
+            <b>Planifier</b>
+          </button>
+        )}
+      </motion.div>
+
+      <AnimatePresence>
+        {sheet && (
+          <motion.div
+            key="sheet"
+            className="pcal-sheet"
+            role="dialog"
+            aria-label="Fiches sans date"
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+          >
+            <span className="pcal-grip" aria-hidden="true" />
+            <h3>
+              <span>Sans date</span>
+              <small>{undated.length}</small>
+              <button className="btn ghost icon sm" onClick={closeSheet} aria-label="Fermer" title="Fermer">
+                <X size={16} />
+              </button>
+            </h3>
+            <div className="pcal-list">
+              {(pickingCard ? [pickingCard] : undated).map((c) => (
+                <PhoneRow
+                  key={c.id}
+                  card={c}
+                  className={picking === c.id ? 'chosen' : ''}
+                  onOpen={() => setPicking((p) => (p === c.id ? null : c.id))}
+                  action={
+                    pickingCard ? (
+                      <button className="btn sm" onClick={() => setPicking(null)}>
+                        Changer
+                      </button>
+                    ) : (
+                      <CalendarPlus size={18} className="pcal-plan-icon" aria-hidden="true" />
+                    )
+                  }
+                />
+              ))}
+              {!undated.length && <p className="pcal-empty">Tout est planifié 🎬</p>}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   )
 }

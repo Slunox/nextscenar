@@ -122,16 +122,23 @@ export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusI
    * À la place : fiche tenue contre le bord un court instant → on passe à la colonne voisine, une seule.
    */
   const mobile = useIsMobile()
-  const edge = useRef({ x: -1, dir: 0, since: 0, flipped: 0, timer: 0 })
+  const edge = useRef({ x: -1, dir: 0, since: 0, flipped: 0, timer: 0, scroll0: 0 })
   const onMove = (e: DragMoveEvent) => {
     const start = e.activatorEvent as TouchEvent | MouseEvent
     const x0 = 'touches' in start ? (start.touches[0]?.clientX ?? 0) : start.clientX
-    edge.current.x = x0 + e.delta.x
+    // dnd-kit ajoute au déplacement le défilement du kanban : on le retire pour retrouver le doigt
+    // (sinon, après un pas vers la gauche, le doigt semblait hors de l'écran et tout s'arrêtait)
+    const scrolled = (boardRef.current?.scrollLeft ?? 0) - edge.current.scroll0
+    edge.current.x = x0 + e.delta.x - scrolled
   }
   const edgeTick = () => {
     const ed = edge.current
     const now = Date.now()
-    const dir = ed.x < 0 ? 0 : ed.x < 40 ? -1 : ed.x > innerWidth - 40 ? 1 : 0
+    // zones de bord : plus large à gauche, où aucune colonne ne dépasse et où le doigt bute contre le bord
+    // de l'écran ; à droite, la colonne suivante qui dépasse sert déjà de cible
+    const left = Math.max(72, innerWidth * 0.2)
+    const right = Math.max(48, innerWidth * 0.13)
+    const dir = ed.x < 0 ? 0 : ed.x < left ? -1 : ed.x > innerWidth - right ? 1 : 0
     if (dir !== ed.dir) {
       ed.dir = dir
       ed.since = now
@@ -148,7 +155,7 @@ export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusI
   }
   const edgeStop = () => {
     clearInterval(edge.current.timer)
-    edge.current = { x: -1, dir: 0, since: 0, flipped: 0, timer: 0 }
+    edge.current = { x: -1, dir: 0, since: 0, flipped: 0, timer: 0, scroll0: 0 }
   }
 
   const byStatus = useMemo(() => {
@@ -170,6 +177,7 @@ export function Board({ cards, onAdd }: { cards: Card[]; onAdd: (status: StatusI
     setActiveId(String(e.active.id))
     if (mobile) {
       edgeStop()
+      edge.current.scroll0 = boardRef.current?.scrollLeft ?? 0
       edge.current.timer = window.setInterval(edgeTick, 100)
     }
     startStatus.current = statusOf(e.active.id)
