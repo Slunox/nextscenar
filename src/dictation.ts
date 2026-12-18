@@ -85,8 +85,12 @@ export const useDictation = create<State>(() => ({ active: null, interim: '' }))
 let rec: Rec | null = null
 let wanted: string | null = null
 
-/** démarre la dictée pour `id` ; chaque phrase reconnue est passée à `onText` */
-export function startDictation(id: string, onText: (phrase: string) => void) {
+/**
+ * Démarre la dictée pour `id` ; chaque phrase reconnue est passée à `onText`.
+ * `onHeard` reçoit à chaque instant les derniers mots entendus, même pas encore définitifs
+ * (le prompteur qui suit la voix s'en sert).
+ */
+export function startDictation(id: string, onText: (phrase: string) => void, onHeard?: (recent: string) => void) {
   const C = Ctor()
   if (!C) return
   stopDictation()
@@ -102,6 +106,10 @@ export function startDictation(id: string, onText: (phrase: string) => void) {
       else interim += res[0].transcript
     }
     useDictation.setState({ interim })
+    if (onHeard) {
+      const n = e.results.length
+      onHeard([n - 2, n - 1].filter((i) => i >= 0).map((i) => e.results[i][0].transcript).join(' '))
+    }
   }
   r.onerror = (e) => {
     if (e.error === 'no-speech' || e.error === 'aborted') return

@@ -524,7 +524,9 @@ a { color: var(--amber); }
 .countdown { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(var(--shade),.6); font-family: var(--display); font-size: 30vh; font-weight: 800; background-clip: text; }
 .countdown span { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .p-end { text-align: center; font-family: var(--display); color: var(--faint); font-size: .6em; padding-top: 1em; }
-.p-help { position: fixed; right: 20px; bottom: 22px; z-index: 5; font-size: 11.5px; color: var(--faint); line-height: 1.8; text-align: right; transition: opacity .4s; }
+.p-help { position: fixed; right: 20px; bottom: 22px; z-index: 5; font-size: 11.5px; color: var(--faint); line-height: 1.8; text-align: right; transition: opacity .4s; pointer-events: none; }
+/* écran moyen : l'aide passe en haut à droite (zone vide au départ, puis texte déjà lu) au lieu de recouvrir la barre */
+@media (max-width: 1700px) { .p-help { top: 64px; bottom: auto; } }
 .prompter.idle .p-help { opacity: 0; }
 
 /* ---------- Toasts ---------- */
@@ -1155,3 +1157,18 @@ button.sync-pill.local:hover { color: var(--strong); border-color: var(--line-2)
 .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff4d6d; flex: none; animation: rec-pulse 1.2s ease-in-out infinite; }
 @keyframes rec-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .rec-dot { animation: none; } }
+
+/* prises marquées : télécommande et fiche */
+.remote-takes { display: flex; justify-content: center; gap: 10px; }
+.remote-take { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 99px; font-weight: 600; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); touch-action: manipulation; transition: background .2s; }
+.remote-take.good.on { background: rgba(46,204,138,.35); }
+.remote-take.bad.on { background: rgba(255,77,109,.35); }
+.takes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.takes li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; }
+.takes li.good svg:first-of-type { color: #2ecc8a; }
+.takes li.bad svg:first-of-type { color: #ff4d6d; }
+.takes-day { flex-basis: 100%; font-size: 11px; color: var(--muted); margin-top: 4px; }
+.takes time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.takes-sec { color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.takes .del { opacity: .5; }
+.takes li:hover .del { opacity: 1; }

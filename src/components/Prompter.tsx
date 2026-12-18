@@ -8,6 +8,7 @@ import {
   FlipHorizontal2,
   FlipVertical2,
   Maximize,
+  Mic,
   Minus,
   Pause,
   Play,
@@ -15,14 +16,18 @@ import {
   RotateCcw,
   Rows3,
   Smartphone,
+  ThumbsDown,
+  ThumbsUp,
   Timer,
   X,
 } from 'lucide-react'
 import type { Card } from '../types'
-import { countWords, formatDuration, useStore } from '../store'
+import { countWords, formatDuration, uid, useStore } from '../store'
 import { useIsMobile } from '../useMobile'
 import { toast } from '../notify'
 import { HEARTBEAT_MS, deviceId, publishHost, useRemote, type RemoteCmd } from '../remote'
+import { dictationSupported, startDictation, stopDictation, useDictation } from '../dictation'
+import { indexWords, locate, splitWords, wordTop, type WordSpot } from '../voiceFollow'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 /** écart signé, « +12 s » / « −1:05 » */
@@ -55,6 +60,12 @@ export function Prompter({ card }: { card: Card }) {
   const [mirrorV, setMirrorV] = useState(false)
   // répétition chronométrée : pas de défilement, Espace passe à la section suivante
   const [rehearse, setRehearse] = useState(false)
+  // le texte suit la voix (reconnaissance vocale) au lieu de défiler à vitesse fixe
+  const [voice, setVoice] = useState(false)
+  const spots = useRef<WordSpot[]>([])
+  const spotWords = useRef<string[]>([])
+  // dernier mot du script reconnu
+  const wordAt = useRef(-1)
   const [summary, setSummary] = useState<Summary | null>(null)
   // temps passé sur chaque section (secondes)
   const times = useRef<number[]>([])
@@ -106,7 +117,7 @@ export function Prompter({ card }: { card: Card }) {
   /** fin de lecture : bilan (réel / estimé) si on a vraiment lu */
   function finish() {
     setPlaying(false)
-    if (elapsedRef.current >= 3) setSummary({ times: [...times.current], elapsed: elapsedRef.current, rehearse })
+    if (elapsedRef.current >= 3) setSummary({ times: [...times.current], elapsed: elapsedRef.current, rehearse: rehearse || voice })
   }
   const finishRef = useRef(finish)
   useLayoutEffect(() => {
@@ -115,7 +126,7 @@ export function Prompter({ card }: { card: Card }) {
 
   // défilement automatique fluide
   useEffect(() => {
-    if (!playing || rehearse) return
+    if (!playing || rehearse || voice) return
     let raf = 0
     let last = performance.now()
     const el = scroller.current!
@@ -131,7 +142,50 @@ export function Prompter({ card }: { card: Card }) {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [playing, speed, shown, rehearse])
+  }, [playing, speed, shown, rehearse, voice])
+
+  // mots du script et leur place, pour suivre la voix
+  useEffect(() => {
+    if (!scroller.current) return
+    spots.current = indexWords(scroller.current)
+    spotWords.current = spots.current.map((s) => s.word)
+  }, [sections])
+
+  // suit la voix : le texte glisse jusqu'au dernier mot reconnu, et s'arrête quand on se tait
+  useEffect(() => {
+    if (!voice || !playing) return
+    const el = scroller.current
+    if (!el) return
+    let target: number | null = null
+    let raf = 0
+    const glide = () => {
+      if (target !== null) {
+        const d = target - el.scrollTop
+        if (Math.abs(d) > 1) el.scrollTop += d * 0.12
+        pos.current = el.scrollTop
+      }
+      raf = requestAnimationFrame(glide)
+    }
+    raf = requestAnimationFrame(glide)
+    startDictation(
+      'prompter',
+      () => {},
+      (recent) => {
+        const j = locate(spotWords.current, splitWords(recent), wordAt.current)
+        if (j === null || j < wordAt.current - 30) return
+        wordAt.current = j
+        target = Math.max(0, wordTop(spots.current[j], el) - el.clientHeight * 0.38)
+        if (j >= spots.current.length - 1) setTimeout(() => finishRef.current(), 1200)
+      },
+    )
+    // micro refusé ou coupé : la lecture se met en pause
+    const off = useDictation.subscribe((s) => s.active !== 'prompter' && setPlaying(false))
+    return () => {
+      off()
+      cancelAnimationFrame(raf)
+      stopDictation('prompter')
+    }
+  }, [voice, playing])
 
   // chrono, et temps passé sur chaque section
   useEffect(() => {
@@ -170,8 +224,19 @@ export function Prompter({ card }: { card: Card }) {
   const toggle = () => {
     if (summary) return
     if (playing) return setPlaying(false)
+    // pendant le compte à rebours : on l'annule
+    if (count !== null) return setCount(null)
     if (!started.current) {
       started.current = true
+      setCount(3)
+    } else if (!rehearse && !voice) {
+      // reprise après une pause : on remonte de deux lignes et on laisse 3 secondes pour se replacer
+      const el = scroller.current
+      if (el) {
+        const back = Math.max(0, el.scrollTop - shown * 1.6 * 2)
+        el.scrollTo({ top: back, behavior: 'smooth' })
+        pos.current = back
+      }
       setCount(3)
     } else setPlaying(true)
   }
@@ -215,6 +280,9 @@ export function Prompter({ card }: { card: Card }) {
     const target = node.offsetTop - el.clientHeight * 0.38 + 8
     el.scrollTo({ top: target, behavior: playing && !rehearse ? 'auto' : 'smooth' })
     pos.current = target
+    // la voix reprend au début de cette section
+    const first = spots.current.findIndex((s) => s.section === Math.max(0, Math.min(sections.length - 1, i)))
+    wordAt.current = first - 1
   }
 
   const restart = () => {
@@ -226,6 +294,17 @@ export function Prompter({ card }: { card: Card }) {
     times.current = []
     scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })
     pos.current = 0
+    wordAt.current = -1
+    setCount(null)
+  }
+
+  // prise marquée (bonne ou ratée), avec l'heure pour la retrouver dans les rushes
+  const markTake = (good: boolean) => {
+    const take = { id: uid(), at: Date.now(), t: Math.round(elapsedRef.current), section: sections[curRef.current]?.title ?? '', good }
+    const st = useStore.getState()
+    const takes = st.cards.find((c) => c.id === card.id)?.takes ?? []
+    st.updateCard(card.id, { takes: [...takes, take] })
+    toast(`${good ? '👍 Bonne prise' : '👎 Prise ratée'} notée · ${fmt(take.t)}${take.section ? ` · ${take.section}` : ''}`)
   }
 
   const fullscreen = () => {
@@ -263,6 +342,8 @@ export function Prompter({ card }: { card: Card }) {
         m: () => updateSettings({ prompterMirror: !mirror }),
         f: fullscreen,
         Home: restart,
+        b: () => markTake(true),
+        x: () => markTake(false),
       }
       const run = keys[k.length === 1 ? k.toLowerCase() : k] ?? (/^[1-9]$/.test(k) ? () => jump(Number(k) - 1) : null)
       if (!run) return
@@ -279,7 +360,7 @@ export function Prompter({ card }: { card: Card }) {
   useEffect(() => {
     if (!remoteOn) return
     const publish = () =>
-      publishHost({ session, title: card.title, sections: titles.split('\n'), current: curRef.current, playing, speed, elapsed: Math.round(elapsedRef.current), rehearse })
+      publishHost({ session, title: card.title, sections: titles.split('\n'), current: curRef.current, playing, speed, elapsed: Math.round(elapsedRef.current), rehearse, voice })
     if (document.visibilityState === 'visible') publish()
     // signe de vie régulier : sans nouvelles, le téléphone considère le prompteur fermé
     const beat = setInterval(() => document.visibilityState === 'visible' && publish(), HEARTBEAT_MS)
@@ -294,7 +375,7 @@ export function Prompter({ card }: { card: Card }) {
       document.removeEventListener('visibilitychange', onVisibility)
       window.removeEventListener('pagehide', onHide)
     }
-  }, [remoteOn, session, card.title, titles, current, playing, speed, rehearse, epoch])
+  }, [remoteOn, session, card.title, titles, current, playing, speed, rehearse, voice, epoch])
   useEffect(() => () => publishHost(null), [])
 
   const actions = useRef<Record<RemoteCmd, () => void> | null>(null)
@@ -307,6 +388,8 @@ export function Prompter({ card }: { card: Card }) {
       slower: () => setSpeed(speed - 5),
       restart,
       close,
+      good: () => markTake(true),
+      bad: () => markTake(false),
     }
   })
   useEffect(() => {
@@ -352,6 +435,7 @@ export function Prompter({ card }: { card: Card }) {
       <div className="prompter-top">
         <div className="p-timer">
           {rehearse && <span className="p-rehearse">Répétition</span>}
+          {voice && <span className="p-rehearse">À la voix</span>}
           {fmt(elapsed)}
           <small>/ ~{formatDuration(totalWords, settings.wpm)} · reste ~{fmt(remaining)}</small>
         </div>
@@ -388,7 +472,7 @@ export function Prompter({ card }: { card: Card }) {
                   </span>
                 </div>
               )}
-              <div dangerouslySetInnerHTML={{ __html: s.content }} />
+              <div className="p-body" dangerouslySetInnerHTML={{ __html: s.content }} />
             </section>
           ))}
           {sections.length === 0 ? (
@@ -415,6 +499,15 @@ export function Prompter({ card }: { card: Card }) {
             <ChevronsRight size={18} />
           </button>
         </div>
+        <div className="grp" title="Marquer la prise (pour le montage)">
+          <button className="btn ghost icon" title="Bonne prise (B)" onClick={() => markTake(true)}>
+            <ThumbsUp size={17} />
+          </button>
+          <button className="btn ghost icon" title="Prise ratée (X)" onClick={() => markTake(false)}>
+            <ThumbsDown size={17} />
+          </button>
+        </div>
+        {!voice && (
         <div className="grp" title="Vitesse (↑ ↓)">
           <button className="btn ghost sm icon" onClick={() => setSpeed(speed - 5)}>
             <Minus size={14} />
@@ -424,6 +517,7 @@ export function Prompter({ card }: { card: Card }) {
             <Plus size={14} />
           </button>
         </div>
+        )}
         <div className="grp" title="Taille du texte (+ −)">
           <button className="btn ghost sm icon" onClick={() => setFont(font - 4)}>
             <Minus size={14} />
@@ -452,12 +546,27 @@ export function Prompter({ card }: { card: Card }) {
             title="Répétition chronométrée : lis à ton rythme, Espace passe à la section suivante, bilan à la fin"
             onClick={() => {
               restart()
+              setVoice(false)
               setRehearse(!rehearse)
               toast(rehearse ? '▶️ Défilement automatique' : '⏱️ Répétition : lis à ton rythme, Espace pour avancer. Le bilan donne ton vrai temps par section')
             }}
           >
             <Timer size={17} />
           </button>
+          {dictationSupported() && (
+            <button
+              className={`btn ghost icon${voice ? ' primary' : ''}`}
+              title="Le texte suit ta voix : il avance quand tu parles et attend quand tu t'arrêtes"
+              onClick={() => {
+                restart()
+                setRehearse(false)
+                setVoice(!voice)
+                toast(voice ? '▶️ Défilement automatique' : '🎙️ À la voix : lance la lecture et parle, le texte te suit. Il faut autoriser le micro')
+              }}
+            >
+              <Mic size={17} />
+            </button>
+          )}
           <button className="btn ghost icon" title="Plein écran (F)" onClick={fullscreen}>
             <Maximize size={17} />
           </button>
@@ -465,8 +574,9 @@ export function Prompter({ card }: { card: Card }) {
       </div>
 
       <div className="p-help">
-        {rehearse ? 'Espace avancer' : 'Espace lecture'} · ↑↓ vitesse · ←→ sections
-        <br />+ − taille · M miroir · F plein écran · Échap quitter
+        {voice ? 'Espace écoute / pause · le texte suit ta voix' : rehearse ? 'Espace avancer' : 'Espace lecture'}
+        {!voice && ' · ↑↓ vitesse'} · ←→ sections
+        <br />B bonne prise · X ratée · + − taille · M miroir · F plein écran · Échap quitter
         {remoteOn && (
           <>
             <br />

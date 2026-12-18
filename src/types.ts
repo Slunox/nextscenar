@@ -54,6 +54,17 @@ export interface ChecklistItem {
   done: boolean
 }
 
+/** prise marquée pendant le tournage (depuis le prompteur ou la télécommande) */
+export interface Take {
+  id: string
+  /** heure de la prise (pour la retrouver dans les rushes) */
+  at: number
+  /** secondes écoulées dans le prompteur */
+  t: number
+  section: string
+  good: boolean
+}
+
 export interface Card {
   id: string
   title: string
@@ -69,6 +80,8 @@ export interface Card {
   targetMinutes?: number
   /** date de passage en « Publié » (pour les statistiques) */
   publishedAt?: number
+  /** prises marquées pendant le tournage */
+  takes?: Take[]
   createdAt: number
   updatedAt: number
 }

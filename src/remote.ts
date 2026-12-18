@@ -7,7 +7,7 @@ import { create } from 'zustand'
  * Sans compte, il n'y a pas de télécommande.
  */
 
-export type RemoteCmd = 'toggle' | 'next' | 'prev' | 'faster' | 'slower' | 'restart' | 'close'
+export type RemoteCmd = 'toggle' | 'next' | 'prev' | 'faster' | 'slower' | 'restart' | 'close' | 'good' | 'bad'
 
 export interface RemoteHost {
   /** appareil qui affiche le prompteur */
@@ -22,6 +22,8 @@ export interface RemoteHost {
   /** secondes déjà lues au moment de `at` (le téléphone continue le chrono si `playing`) */
   elapsed: number
   rehearse: boolean
+  /** le texte suit la voix */
+  voice?: boolean
   at: number
 }
 

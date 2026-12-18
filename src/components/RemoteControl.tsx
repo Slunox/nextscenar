@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ChevronsLeft, ChevronsRight, Minus, Pause, Play, Plus, RotateCcw, Smartphone, X } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, Minus, Pause, Play, Plus, RotateCcw, Smartphone, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { leftover, liveHost, publishHost, sendCommand, useRemote, type RemoteCmd, type RemoteHost } from '../remote'
 import { useStore } from '../store'
 
@@ -67,11 +67,22 @@ function Pad({ host, onClose }: { host: RemoteHost; onClose: () => void }) {
     navigator.vibrate?.(15)
     sendCommand(c)
   }
+  // confirmation visible d'une prise marquée
+  const [marked, setMarked] = useState<'good' | 'bad' | null>(null)
+  useEffect(() => {
+    if (!marked) return
+    const t = setTimeout(() => setMarked(null), 1600)
+    return () => clearTimeout(t)
+  }, [marked])
+  const take = (c: 'good' | 'bad') => () => {
+    cmd(c)()
+    setMarked(c)
+  }
   return (
     <motion.div className="remote" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 30 }} role="dialog" aria-label="Télécommande du prompteur">
       <div className="remote-head">
         <div>
-          <small>Prompteur · {host.rehearse ? 'répétition' : 'défilement'}</small>
+          <small>Prompteur · {host.voice ? 'à la voix' : host.rehearse ? 'répétition' : 'défilement'}</small>
           <strong>{host.title}</strong>
         </div>
         <button className="btn ghost icon" onClick={onClose} aria-label="Fermer la télécommande">
@@ -99,7 +110,16 @@ function Pad({ host, onClose }: { host: RemoteHost; onClose: () => void }) {
         </button>
       </div>
 
-      {!host.rehearse && (
+      <div className="remote-takes">
+        <button className={`remote-take good${marked === 'good' ? ' on' : ''}`} onClick={take('good')}>
+          <ThumbsUp size={18} /> {marked === 'good' ? 'Notée !' : 'Bonne prise'}
+        </button>
+        <button className={`remote-take bad${marked === 'bad' ? ' on' : ''}`} onClick={take('bad')}>
+          <ThumbsDown size={18} /> {marked === 'bad' ? 'Notée !' : 'Ratée'}
+        </button>
+      </div>
+
+      {!host.rehearse && !host.voice && (
         <div className="remote-speed">
           <button className="remote-btn sm" onClick={cmd('slower')} aria-label="Plus lent">
             <Minus size={20} />

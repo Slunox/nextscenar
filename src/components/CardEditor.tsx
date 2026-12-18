@@ -16,6 +16,7 @@ import { ExportMenu } from './ExportMenu'
 import { Outline } from './editor/Outline'
 import { Tags } from './editor/TagsField'
 import { Checklist } from './editor/Checklist'
+import { Takes } from './editor/Takes'
 import { MediaFields } from './editor/MediaFields'
 
 type PickTarget = { kind: 'card' } | { kind: 'section'; id: string } | null
@@ -349,6 +350,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
             </div>
 
             <Checklist card={card} />
+            <Takes card={card} />
 
             {m && <MediaFields card={card} media={m} onChange={() => setPick({ kind: 'card' })} />}
           </aside>

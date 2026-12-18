@@ -306,7 +306,8 @@ export default function App() {
       </AnimatePresence>
       <AnimatePresence>
         {prompterCard && (
-          <Suspense key="prompter" fallback={null}>
+          // une clé par fiche : un autre prompteur ouvert pendant l'animation de fermeture repart de zéro
+          <Suspense key={`prompter-${prompterCard.id}`} fallback={null}>
             <Prompter card={prompterCard} />
           </Suspense>
         )}
