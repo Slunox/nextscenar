@@ -149,9 +149,8 @@ a { color: var(--amber); }
 }
 .logo { display: flex; align-items: center; gap: 12px; user-select: none; }
 .logo-mark { flex: none; filter: drop-shadow(0 6px 18px rgba(255, 79, 139, .35)); }
-.logo-mark .logo-clap { transform-origin: 12px 24px; transform: rotate(-14deg); transition: transform .5s var(--spring); }
-.logo:hover .logo-mark.animated .logo-clap { animation: clap .6s var(--ease); }
-@keyframes clap { 0% { transform: rotate(-14deg); } 35% { transform: rotate(-32deg); } 60% { transform: rotate(0deg); } 80% { transform: rotate(-4deg); } 100% { transform: rotate(-14deg); } }
+.logo-mark.animated { transition: transform .5s var(--spring); }
+.logo:hover .logo-mark.animated { transform: rotate(-6deg) scale(1.06); }
 .logo-text { display: flex; flex-direction: column; line-height: 1.05; }
 .logo-name { font-family: var(--display); font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
 .logo-name b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
