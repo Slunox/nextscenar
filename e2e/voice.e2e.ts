@@ -43,3 +43,26 @@ test('prompteur à la voix : le texte avance quand on parle et attend quand on s
   await page.waitForTimeout(800)
   expect(Math.abs((await top()) - reading)).toBeLessThan(3)
 })
+
+test('noter des idées à la voix : une fiche par phrase', async ({ page }) => {
+  await fakeSpeech(page)
+  await seed(page, [{ id: 'a', title: 'Arcane', sections: [{ title: 'Accroche', content: '<p>x</p>' }] }])
+  await page.getByTitle('Dicter des idées : une fiche par phrase').click()
+  await say(page, 'un top des pires fins de séries à la ligne la théorie Severance', true)
+  await page.getByTitle('Arrêter la dictée').click()
+  await expect(page.locator('.kcard-title', { hasText: 'Un top des pires fins de séries' })).toBeVisible()
+  await expect(page.locator('.kcard-title', { hasText: 'La théorie Severance' })).toBeVisible()
+})
+
+test('dicter la checklist : un élément par phrase', async ({ page }) => {
+  await fakeSpeech(page)
+  await seed(page, [{ id: 'a', title: 'Arcane', sections: [{ title: 'Accroche', content: '<p>x</p>' }] }])
+  await page.locator('.kcard-title').click()
+  await page.getByTitle('Dicter des éléments : un par phrase').click()
+  await say(page, 'charger le micro point', true)
+  await say(page, 'vérifier la lumière', true)
+  await page.getByTitle('Arrêter la dictée').click()
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(localStorage.nextscenar).state.cards[0].checklist.map((c: { text: string }) => c.text)))
+    .toEqual(['Charger le micro', 'Vérifier la lumière'])
+})

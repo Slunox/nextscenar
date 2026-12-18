@@ -74,6 +74,16 @@ export function spokenToPieces(raw: string, before: string): Piece[] {
   return out
 }
 
+/**
+ * Phrases dictées découpées en entrées courtes (une idée, un élément de checklist) :
+ * « à la ligne » sépare deux entrées, le point final est retiré.
+ */
+export const spokenEntries = (raw: string) =>
+  spokenToPieces(raw, '')
+    .filter((p): p is string => typeof p === 'string')
+    .map((s) => s.trim().replace(/[.,;:]+$/, '').trim())
+    .filter(Boolean)
+
 type State = {
   /** section qui dicte en ce moment */
   active: string | null

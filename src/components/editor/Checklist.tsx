@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Check, Plus, X } from 'lucide-react'
 import type { Card } from '../../types'
 import { uid, useStore } from '../../store'
+import { DictateButton, DictationLive } from '../Dictate'
 
 /* ---------------- Checklist ---------------- */
 export function Checklist({ card }: { card: Card }) {
@@ -65,9 +66,20 @@ export function Checklist({ card }: { card: Card }) {
             </motion.div>
           ))}
         </AnimatePresence>
-        <button className="btn ghost sm" style={{ marginTop: 4 }} onClick={add}>
-          <Plus size={14} /> Ajouter
-        </button>
+        <div className="row" style={{ marginTop: 4, gap: 4 }}>
+          <button className="btn ghost sm" onClick={add}>
+            <Plus size={14} /> Ajouter
+          </button>
+          <DictateButton
+            id={`checklist-${card.id}`}
+            title="Dicter des éléments : un par phrase"
+            onEntry={(text) => {
+              const now = useStore.getState().cards.find((c) => c.id === card.id)?.checklist ?? []
+              set([...now, { id: uid(), text: text[0].toLocaleUpperCase('fr') + text.slice(1), done: false }])
+            }}
+          />
+        </div>
+        <DictationLive id={`checklist-${card.id}`} hint="Dis un élément par phrase, « à la ligne » entre deux" />
       </div>
     </div>
   )

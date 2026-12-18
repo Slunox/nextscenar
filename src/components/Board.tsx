@@ -16,6 +16,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { motion } from 'motion/react'
 import { Plus } from 'lucide-react'
+import { DictateButton, DictationLive } from './Dictate'
 import type { Card, Status, StatusId } from '../types'
 import { STATUSES, getStatus } from '../templates'
 import { cardWords, formatDuration, useStore } from '../store'
@@ -68,10 +69,22 @@ function Column({ status, cards, onAdd, index, highlight }: { status: Status; ca
             {words > 0 && ` · ~${formatDuration(words, wpm)}`}
           </div>
         </div>
+        {status.id === 'idea' && (
+          <DictateButton
+            id="ideas"
+            title="Dicter des idées : une fiche par phrase"
+            onEntry={(text) => {
+              const st = useStore.getState()
+              st.createCard('free', undefined, text[0].toLocaleUpperCase('fr') + text.slice(1))
+              toast(`💡 Idée notée : ${text}`)
+            }}
+          />
+        )}
         <button className="btn ghost sm icon" title="Nouvelle fiche ici" onClick={onAdd}>
           <Plus size={16} />
         </button>
       </header>
+      {status.id === 'idea' && <DictationLive id="ideas" hint="Dis tes idées : une fiche par phrase, « à la ligne » pour passer à la suivante" />}
       <div ref={setNodeRef} className="col-body">
         <SortableContext items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
           {cards.map((c) => (

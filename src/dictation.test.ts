@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { spokenToPieces } from './dictation'
+import { spokenEntries, spokenToPieces } from './dictation'
 
 describe('spokenToPieces', () => {
   it('met une majuscule en début de texte et de phrase', () => {
@@ -20,5 +20,11 @@ describe('spokenToPieces', () => {
   })
   it('passe à la ligne sur commande', () => {
     expect(spokenToPieces('fin du paragraphe point à la ligne nouveau départ', '')).toEqual(['Fin du paragraphe.', { newline: true }, 'Nouveau départ'])
+  })
+})
+
+describe('spokenEntries', () => {
+  it('découpe en entrées courtes, sans point final', () => {
+    expect(spokenEntries('charger le micro point à la ligne vérifier la lumière')).toEqual(['Charger le micro', 'Vérifier la lumière'])
   })
 })
