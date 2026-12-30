@@ -1,4 +1,4 @@
-import { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, BarChart3, Download, LayoutTemplate, Moon, Plus, Search, Settings, Sparkles, Sun, Trash2 } from 'lucide-react'
 import { Logo } from './components/Logo'
@@ -17,6 +17,7 @@ import { cloudEnabled, useCloud } from './cloud'
 import { useTagFilter } from './tagUtils'
 import { TagFilter } from './components/TagFilter'
 import { STATUSES } from './templates'
+import { lazyScreen } from './lazyScreen'
 import { openLibrary, useLibrary, useTemplates } from './library'
 import { cardWords, formatDuration, useStore } from './store'
 import { Toasts } from './ui'
@@ -24,28 +25,21 @@ import type { StatusId } from './types'
 import { useToday } from './clock'
 
 // écrans lourds chargés à la demande (l'éditeur embarque TipTap) : le tableau s'affiche plus vite
-const loadEditor = () => import('./components/CardEditor')
-const loadCalendar = () => import('./components/CalendarView')
-const loadReader = () => import('./components/Reader')
-const loadPrompter = () => import('./components/Prompter')
-const CardEditor = lazy(() => loadEditor().then((m) => ({ default: m.CardEditor })))
-const CalendarView = lazy(() => loadCalendar().then((m) => ({ default: m.CalendarView })))
-const Reader = lazy(() => loadReader().then((m) => ({ default: m.Reader })))
-const Prompter = lazy(() => loadPrompter().then((m) => ({ default: m.Prompter })))
-const StatsDialog = lazy(() => import('./components/StatsDialog'))
-const TemplateLibrary = lazy(() => import('./components/templates/TemplateLibrary'))
-const TemplateEditor = lazy(() => import('./components/templates/TemplateEditor'))
-const TrashDialog = lazy(() => import('./components/TrashDialog'))
-const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })))
+const CardEditor = lazyScreen(() => import('./components/CardEditor').then((m) => m.CardEditor))
+const CalendarView = lazyScreen(() => import('./components/CalendarView').then((m) => m.CalendarView))
+const Reader = lazyScreen(() => import('./components/Reader').then((m) => m.Reader))
+const Prompter = lazyScreen(() => import('./components/Prompter').then((m) => m.Prompter))
+const SettingsDialog = lazyScreen(() => import('./components/SettingsDialog').then((m) => m.SettingsDialog))
+const StatsDialog = lazyScreen(() => import('./components/StatsDialog').then((m) => m.default))
+const TrashDialog = lazyScreen(() => import('./components/TrashDialog').then((m) => m.default))
+const TemplateLibrary = lazyScreen(() => import('./components/templates/TemplateLibrary').then((m) => m.default))
+const TemplateEditor = lazyScreen(() => import('./components/templates/TemplateEditor').then((m) => m.default))
 
 /** Une fois le tableau affiché, on précharge les écrans pour qu'ils s'ouvrent sans attendre */
 function preloadScreens() {
   const idle = window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 1500))
   idle(() => {
-    void loadEditor()
-    void loadCalendar()
-    void loadPrompter()
-    void loadReader()
+    for (const screen of [CardEditor, SettingsDialog, CalendarView, Prompter, Reader, StatsDialog, TrashDialog, TemplateLibrary, TemplateEditor]) screen.preload()
   })
 }
 
