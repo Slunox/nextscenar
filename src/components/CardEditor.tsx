@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BookOpen, CalendarDays, CopyPlus, Film, Flame, History, ImagePlus, ListOrdered, MonitorPlay, PanelRightClose, PanelRightOpen, PenLine, SlidersHorizontal, Plus, Star, Trash2, Tv, X } from 'lucide-react'
 import type { Card, MediaInfo } from '../types'
-import { CATEGORIES, STATUSES, getCategory, getStatus } from '../templates'
+import { STATUSES, getStatus } from '../templates'
+import { useLook, useVisibleTemplates } from '../library'
 import { useIsMobile } from '../useMobile'
 import { cardProgress, cardWords, formatDuration, useStore } from '../store'
 import { formatDate } from '../tmdb'
@@ -40,7 +41,10 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
   const [active, setActive] = useState<string | undefined>(card.sections[0]?.id)
   const scroller = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
-  const cat = getCategory(card.categoryId)
+  const cat = useLook(card)
+  const visible = useVisibleTemplates()
+  // le modèle de la fiche reste dans la liste même masqué ou supprimé
+  const choices = visible.some((t) => t.id === card.categoryId) ? visible : [{ id: card.categoryId, ...cat }, ...visible]
   const m = card.media
   const words = cardWords(card)
 
@@ -167,7 +171,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
       const s = card.sections.find((x) => x.id === pick.id)
       updateSection(card.id, pick.id, {
         media,
-        title: s && /^(#\d|Sortie \d|Visionnage \d)$/.test(s.title) ? `${s.title} — ${media.title}` : s?.title })
+        title: s && (/^(#|Sortie |Visionnage )\d+$/.test(s.title) || (s.origin?.rank && /\d$/.test(s.title))) ? `${s.title} — ${media.title}` : s?.title })
     }
     setPick(null)
   }
@@ -361,8 +365,11 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
                 />
               </div>
               <div className="row">
-                <select className="select grow" value={card.categoryId} onChange={(e) => updateCard(card.id, { categoryId: e.target.value })}>
-                  {CATEGORIES.map((c) => (
+                <select className="select grow" value={card.categoryId} aria-label="Modèle" onChange={(e) => {
+                    const t = choices.find((c) => c.id === e.target.value)!
+                    updateCard(card.id, { categoryId: t.id, look: { label: t.label, emoji: t.emoji, color: t.color } })
+                  }}>
+                  {choices.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.emoji} {c.label}
                     </option>

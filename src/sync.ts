@@ -1,7 +1,7 @@
 /**
  * Synchro Firestore (chargée seulement si Firebase est configuré).
  *
- * Données : users/{uid}            → { settings, updatedAt, remote, remoteCmd } (remote* : télécommande du prompteur)
+ * Données : users/{uid}            → { settings, updatedAt, templates, templatePrefs, remote, remoteCmd } (remote* : télécommande du prompteur)
  *           users/{uid}/cards/{id} → Card + rank (ordre dans le kanban)
  *
  * Le store zustand reste la source de vérité de l'interface :
@@ -28,6 +28,7 @@ import {
 import {
   collection,
   doc,
+  FieldPath,
   initializeFirestore,
   onSnapshot,
   persistentLocalCache,
@@ -40,7 +41,8 @@ import {
 import { firebaseConfig, forgetProfile, leaveLocal, rememberProfile, useCloud } from './cloud'
 import { useStore, type Settings } from './store'
 import { toast } from './notify'
-import type { Card } from './types'
+import type { Card, TemplatePrefs } from './types'
+import { NO_PREFS, mergeTemplates, type SavedTemplates } from './templates'
 import { mergeCards, same } from './merge'
 import { useRemote, type RemoteCommand, type RemoteHost } from './remote'
 
@@ -79,6 +81,10 @@ const bases = new Map<string, Card | null>()
 let flushing: Promise<void> | null = null
 const ranks = new Map<string, number>()
 let settingsDirty = false
+/** modèles modifiés ici, et rangement de la bibliothèque : la version la plus récente gagne (updatedAt) */
+const tplDirty = new Set<string>()
+let prefsDirty = false
+const pending = () => dirty.size > 0 || deleted.size > 0 || settingsDirty || tplDirty.size > 0 || prefsDirty
 let firstSnapshot = true
 
 const setCloud = useCloud.setState
@@ -115,12 +121,12 @@ export function start() {
     }, READY_TIMEOUT)
   })
   window.addEventListener('online', () => {
-    if (dirty.size || deleted.size || settingsDirty) schedule()
+    if (pending()) schedule()
     else if (useCloud.getState().status === 'offline') setCloud({ status: 'saved' })
   })
   window.addEventListener('offline', () => setCloud({ status: 'offline' }))
   // en quittant la page : on confie tout de suite les écritures en attente à Firestore (cache local)
-  const flushNow = () => (dirty.size || deleted.size || settingsDirty) && void flush()
+  const flushNow = () => pending() && void flush()
   window.addEventListener('pagehide', flushNow)
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushNow())
 }
@@ -154,7 +160,7 @@ export async function signIn() {
 
 export async function signOut() {
   await flush()
-  if (dirty.size || deleted.size) {
+  if (dirty.size || deleted.size || tplDirty.size) {
     const ok = confirm('Certaines modifications ne sont pas encore envoyées (hors ligne ?). Se déconnecter quand même et les perdre ?')
     if (!ok) return
   }
@@ -164,7 +170,7 @@ export async function signOut() {
   // on ne laisse pas les fiches d'un compte dans le navigateur après déconnexion
   localStorage.removeItem(OWNER_KEY)
   forgetProfile()
-  useStore.setState({ cards: [], openCardId: null, prompterCardId: null, readerCardId: null })
+  useStore.setState({ cards: [], templates: {}, templatePrefs: NO_PREFS, openCardId: null, prompterCardId: null, readerCardId: null })
 }
 
 /* ---------------- Synchro ---------------- */
@@ -184,6 +190,8 @@ function stop() {
   bases.clear()
   ranks.clear()
   settingsDirty = false
+  tplDirty.clear()
+  prefsDirty = false
   firstSnapshot = true
 }
 
@@ -218,7 +226,7 @@ function begin(uid: string) {
   if (owner && owner !== uid) {
     // cache d'un autre compte : on repart de zéro
     applying = true
-    useStore.setState({ cards: [] })
+    useStore.setState({ cards: [], templates: {}, templatePrefs: NO_PREFS })
     applying = false
   } else if (!owner && local.length) {
     // fiches créées avant la connexion : on les envoie dans le compte
@@ -264,6 +272,8 @@ function begin(uid: string) {
           useStore.setState((s) => ({ settings: { ...s.settings, ...remote } }))
           applying = false
         }
+        // une réponse du cache peut être incomplète : on n'en déduit pas ce qui manque au serveur
+        if (snap.exists() || !snap.metadata.fromCache) applyRemoteTemplates(data?.templates as SavedTemplates | undefined, data?.templatePrefs as TemplatePrefs | undefined, !snap.metadata.fromCache)
       },
       (err) => fail(err),
     ),
@@ -295,8 +305,33 @@ function begin(uid: string) {
       settingsDirty = true
       schedule()
     }
+    if (state.templates !== prev.templates) {
+      Object.keys(state.templates).forEach((id) => state.templates[id] !== prev.templates[id] && tplDirty.add(id))
+      schedule()
+    }
+    if (state.templatePrefs !== prev.templatePrefs) {
+      prefsDirty = true
+      schedule()
+    }
   })
-  if (dirty.size || settingsDirty) schedule()
+  if (pending()) schedule()
+}
+
+function applyRemoteTemplates(remote: SavedTemplates = {}, prefs: TemplatePrefs = NO_PREFS, fresh = false) {
+  const st = useStore.getState()
+  const { merged, newer } = mergeTemplates(st.templates, remote)
+  const changed = Object.keys(merged).some((id) => merged[id] !== st.templates[id])
+  const newPrefs = prefs.updatedAt > st.templatePrefs.updatedAt
+  if (changed || newPrefs) {
+    applying = true
+    useStore.setState({ ...(changed && { templates: merged }), ...(newPrefs && { templatePrefs: prefs }) })
+    applying = false
+  }
+  // modifiés hors ligne ou avant la connexion : le serveur ne les a pas encore
+  if (!fresh) return
+  newer.forEach((id) => tplDirty.add(id))
+  if (st.templatePrefs.updatedAt > prefs.updatedAt) prefsDirty = true
+  if (tplDirty.size || prefsDirty) schedule()
 }
 
 function orderChanged(cards: Card[]) {
@@ -358,7 +393,7 @@ async function flush(): Promise<void> {
   timer = null
   if (flushing) {
     await flushing
-    if (dirty.size || deleted.size || settingsDirty) return flush()
+    if (pending()) return flush()
     return
   }
   flushing = send().finally(() => (flushing = null))
@@ -433,8 +468,9 @@ async function send() {
         throw e
       }
     }
+    await sendTemplates(uid)
     savePending()
-    if (dirty.size || deleted.size || settingsDirty) schedule()
+    if (pending()) schedule()
     else setCloud({ status: 'saved', error: undefined })
   } catch (err) {
     settingsDirty ||= sendSettings
@@ -449,6 +485,31 @@ async function send() {
     }
     fail(err)
   }
+}
+
+/** Chaque modèle est écrit d'un bloc, sauf si le serveur en a déjà une version plus récente */
+async function sendTemplates(uid: string) {
+  if (!tplDirty.size && !prefsDirty) return
+  const { templates, templatePrefs } = useStore.getState()
+  tplDirty.forEach((id) => templates[id] ?? tplDirty.delete(id))
+  const ids = [...tplDirty]
+  const userDoc = doc(db, 'users', uid)
+  await runTransaction(db, async (tx) => {
+    const server = (await tx.get(userDoc)).data()
+    const remote = (server?.templates ?? {}) as SavedTemplates
+    const send = ids.filter((id) => !(remote[id]?.updatedAt >= templates[id].updatedAt))
+    const withPrefs = prefsDirty && templatePrefs.updatedAt > ((server?.templatePrefs as TemplatePrefs | undefined)?.updatedAt ?? 0)
+    if (!send.length && !withPrefs) return
+    tx.set(
+      userDoc,
+      { templates: Object.fromEntries(send.map((id) => [id, clean(templates[id])])), ...(withPrefs && { templatePrefs: clean(templatePrefs) }) },
+      { mergeFields: [...send.map((id) => new FieldPath('templates', id)), ...(withPrefs ? ['templatePrefs'] : [])] },
+    )
+  })
+  // modifié pendant l'envoi : reste à renvoyer
+  const now = useStore.getState()
+  ids.forEach((id) => now.templates[id] === templates[id] && tplDirty.delete(id))
+  if (now.templatePrefs === templatePrefs) prefsDirty = false
 }
 
 /**

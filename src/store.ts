@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Card, MediaInfo, Section, SubSection, StatusId } from './types'
-import { getCategory } from './templates'
+import type { Card, MediaInfo, Section, SubSection, StatusId, Template, TemplatePrefs, Values } from './types'
+import { FREE, NO_PREFS, findTemplate, isBuiltin, type SavedTemplates } from './templates'
+import { adjustCard, buildSections, buildTitle, defaultValues } from './variables'
+import { uid } from './uid'
 import type { ThemePref } from './theme'
 import { markActivity } from './stats'
 
@@ -9,7 +11,7 @@ import { markActivity } from './stats'
  * Cache local (localStorage) ; avec Firebase configuré, src/sync.ts synchronise ce store avec Firestore.
  */
 
-export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
+export { uid }
 
 export interface Settings {
   tmdbKey: string
@@ -27,11 +29,20 @@ export interface Settings {
 interface State {
   cards: Card[]
   settings: Settings
+  /** modèles créés ou modifiés ; ceux d'origine restent dans src/templates.ts */
+  templates: SavedTemplates
+  templatePrefs: TemplatePrefs
   openCardId: string | null
   prompterCardId: string | null
   /** fiche ouverte en mode lecture */
   readerCardId: string | null
-  createCard: (categoryId: string, media?: MediaInfo, title?: string) => string
+  createCard: (templateId: string, media?: MediaInfo, title?: string, values?: Values) => string
+  /** change les réponses d'une fiche (top 5 → top 10) ; `dropWritten` retire aussi les blocs déjà écrits */
+  setAnswers: (cardId: string, values: Values, dropWritten?: boolean) => void
+  saveTemplate: (t: Template) => void
+  /** supprime un modèle, ou rend à un modèle d'origine sa version de départ */
+  dropTemplate: (id: string) => void
+  setTemplatePrefs: (patch: Partial<Omit<TemplatePrefs, 'updatedAt'>>) => void
   updateCard: (id: string, patch: Partial<Card>) => void
   deleteCard: (id: string) => void
   duplicateCard: (id: string) => string
@@ -66,6 +77,8 @@ export const useStore = create<State>()(
   persist(
     (set, get) => ({
       cards: [],
+      templates: {},
+      templatePrefs: NO_PREFS,
       openCardId: null,
       prompterCardId: null,
       readerCardId: null,
@@ -80,26 +93,24 @@ export const useStore = create<State>()(
         prompterWidth: 70,
       },
 
-      createCard: (categoryId, media, title) => {
-        const cat = getCategory(categoryId)
+      createCard: (templateId, media, title, values) => {
+        const tpl = findTemplate(templateId, get().templates) ?? FREE
+        const answers = { ...defaultValues(tpl), ...values }
         const id = uid()
         const now = Date.now()
         const card: Card = {
           id,
-          title: title || media?.title || `Nouvelle fiche ${cat.label.toLowerCase()}`,
-          categoryId,
+          title: title || buildTitle(tpl, answers, media?.title) || media?.title || `Nouvelle fiche ${tpl.label.toLowerCase()}`,
+          categoryId: tpl.id,
+          look: { label: tpl.label, emoji: tpl.emoji, color: tpl.color },
+          // sans variable, il n'y aura rien à ajuster : inutile de garder le modèle dans la fiche
+          template: tpl.vars.length ? { source: structuredClone(tpl), values: answers } : undefined,
           status: 'idea',
           media,
-          sections: cat.sections.map((s) => ({
-            id: uid(),
-            title: s.title,
-            hint: s.hint,
-            spoiler: s.spoiler,
-            content: s.content ?? '',
-            mediaSlot: s.withMedia,
-          })),
-          checklist: (cat.checklist ?? []).map((text) => ({ id: uid(), text, done: false })),
-          tags: [],
+          sections: buildSections(tpl, answers, media?.title),
+          checklist: tpl.checklist.filter((text) => text.trim()).map((text) => ({ id: uid(), text, done: false })),
+          tags: [...tpl.tags],
+          targetMinutes: tpl.targetMinutes,
           priority: 'normal',
           createdAt: now,
           updatedAt: now,
@@ -107,6 +118,30 @@ export const useStore = create<State>()(
         set((st) => ({ cards: [card, ...st.cards] }))
         return id
       },
+
+      setAnswers: (cardId, values, dropWritten) =>
+        set((st) => ({
+          cards: st.cards.map((c) => {
+            if (c.id !== cardId || !c.template) return c
+            const { sections, title } = adjustCard(c, values, dropWritten)
+            return touch({ ...c, sections, title, template: { ...c.template, values } })
+          }),
+        })),
+
+      saveTemplate: (t) => set((st) => ({ templates: { ...st.templates, [t.id]: { ...t, updatedAt: Date.now() } } })),
+
+      // une trace reste enregistrée : sans elle, un autre appareil renverrait l'ancienne version
+      dropTemplate: (id) =>
+        set((st) => {
+          const hidden = st.templatePrefs.hidden.filter((x) => x !== id)
+          const forget = !isBuiltin(id) && hidden.length < st.templatePrefs.hidden.length
+          return {
+            templates: { ...st.templates, [id]: { id, gone: true, updatedAt: Date.now() } },
+            ...(forget && { templatePrefs: { ...st.templatePrefs, hidden, updatedAt: Date.now() } }),
+          }
+        }),
+
+      setTemplatePrefs: (patch) => set((st) => ({ templatePrefs: { ...st.templatePrefs, ...patch, updatedAt: Date.now() } })),
 
       updateCard: (id, patch) =>
         set((st) => ({ cards: st.cards.map((c) => (c.id === id ? touch(stampStatus(c, { ...c, ...patch })) : c)) })),
@@ -248,7 +283,7 @@ export const useStore = create<State>()(
       version: 2,
       // v2 : suppression des fiches d’exemple des premières versions
       migrate: (persisted, version) => migrateState(persisted, version) as never,
-      partialize: (s) => ({ cards: s.cards, settings: s.settings }),
+      partialize: (s) => ({ cards: s.cards, settings: s.settings, templates: s.templates, templatePrefs: s.templatePrefs }),
     },
   ),
 )

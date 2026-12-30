@@ -1,6 +1,7 @@
 import type { Card } from './types'
 import { cardWords, formatDuration, sectionWords } from './store'
-import { getCategory, getStatus } from './templates'
+import { getStatus } from './templates'
+import { cardLook } from './library'
 import { timecode } from './youtube'
 
 /**
@@ -20,7 +21,7 @@ export function printScript(card: Card, wpm: number) {
   }
 
   const words = cardWords(card)
-  const cat = getCategory(card.categoryId)
+  const cat = cardLook(card)
   root.append(el('h1', card.title))
   const meta = [
     `${cat.label} · ${getStatus(card.status).label}`,

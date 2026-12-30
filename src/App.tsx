@@ -16,7 +16,8 @@ import { applyTheme, resolveTheme } from './theme'
 import { cloudEnabled, useCloud } from './cloud'
 import { useTagFilter } from './tagUtils'
 import { TagFilter } from './components/TagFilter'
-import { CATEGORIES, STATUSES } from './templates'
+import { STATUSES } from './templates'
+import { useTemplates } from './library'
 import { cardWords, formatDuration, useStore } from './store'
 import { Toasts } from './ui'
 import type { StatusId } from './types'
@@ -89,6 +90,11 @@ export default function App() {
   )
   // les cartes affichent l'extrait trouvé
   useEffect(() => useSearch.setState({ words }), [words])
+
+  // un modèle masqué garde son filtre tant que des fiches l'utilisent
+  const templates = useTemplates()
+  const hidden = useStore((s) => s.templatePrefs.hidden)
+  const chips = templates.filter((t) => !hidden.includes(t.id) || cards.some((c) => c.categoryId === t.id))
 
   const openCard = cards.find((c) => c.id === openId)
   const prompterCard = cards.find((c) => c.id === prompterId)
@@ -189,7 +195,7 @@ export default function App() {
             <button className={`chip${!cat ? ' on' : ''}`} onClick={() => setCat(null)}>
               Tout
             </button>
-            {CATEGORIES.map((c) => (
+            {chips.map((c) => (
               <button key={c.id} className={`chip${cat === c.id ? ' on' : ''}`} style={{ ['--c' as string]: c.color }} onClick={() => setCat(cat === c.id ? null : c.id)}>
                 {c.emoji} {c.label}
               </button>

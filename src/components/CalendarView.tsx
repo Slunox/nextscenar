@@ -12,7 +12,8 @@ import {
 import { AnimatePresence, motion } from 'motion/react'
 import { CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Film, Tv, X } from 'lucide-react'
 import type { Card } from '../types'
-import { getCategory, getStatus } from '../templates'
+import { getStatus } from '../templates'
+import { useLook } from '../library'
 import { useStore } from '../store'
 import { toast } from '../notify'
 import { tagHue } from '../tagUtils'
@@ -47,7 +48,7 @@ const dropAnimation: DropAnimation = {
 
 function Chip({ card, overlay = false, ghost = false }: { card: Card; overlay?: boolean; ghost?: boolean }) {
   const status = getStatus(card.status)
-  const cat = getCategory(card.categoryId)
+  const cat = useLook(card)
   return (
     <div className={`cal-chip${overlay ? ' overlay' : ''}${ghost ? ' ghost' : ''}`} style={{ ['--s' as string]: status.color, ['--cat' as string]: cat.color }}>
       {card.media?.poster ? <span className="cal-chip-poster" style={{ backgroundImage: `url("${card.media.poster}")` }} /> : <span className="cal-chip-emoji">{cat.emoji}</span>}
@@ -293,7 +294,7 @@ function PhoneRow({
 }) {
   const setOpen = useStore((s) => s.setOpenCard)
   const status = getStatus(card.status)
-  const cat = getCategory(card.categoryId)
+  const cat = useLook(card)
   return (
     <motion.div
       layout

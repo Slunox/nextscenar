@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { BookOpen, CornerDownLeft, FileText, MonitorPlay, Search } from 'lucide-react'
 import { useStore } from '../store'
-import { getCategory, getStatus } from '../templates'
+import { getStatus } from '../templates'
+import { cardLook } from '../library'
 
 export interface Command {
   id: string
@@ -33,7 +34,7 @@ export function CommandPalette({ actions, onClose }: { actions: Command[]; onClo
   const commands = useMemo<Command[]>(() => {
     const st = useStore.getState()
     const fromCards = cards.flatMap((c) => {
-      const cat = getCategory(c.categoryId)
+      const cat = cardLook(c)
       const where = `${cat.emoji} ${cat.label} · ${getStatus(c.status).label}`
       return [
         { id: `open-${c.id}`, label: c.title, hint: where, icon: <FileText size={16} />, keywords: `${c.tags.join(' ')} ${c.media?.title ?? ''}`, run: () => st.setOpenCard(c.id) },

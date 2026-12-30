@@ -3,7 +3,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { CalendarDays, Clock, Flame, GitMerge, ListChecks, Play, Tv, Film } from 'lucide-react'
 import type { Card } from '../types'
-import { getCategory } from '../templates'
+import { useLook } from '../library'
 import { cardProgress, cardWords, formatDuration, useStore } from '../store'
 import { snippet, useSearch } from '../search'
 import { Ring } from '../ui'
@@ -13,7 +13,7 @@ import { useToday } from '../clock'
 
 /** Mémorisée : une carte qui n'a pas changé n'est pas redessinée quand la liste bouge */
 export const CardView = memo(function CardView({ card, overlay = false, ghost = false }: { card: Card; overlay?: boolean; ghost?: boolean }) {
-  const cat = getCategory(card.categoryId)
+  const cat = useLook(card)
   const wpm = useStore((s) => s.settings.wpm)
   const setPrompter = useStore((s) => s.setPrompter)
   const words = cardWords(card)

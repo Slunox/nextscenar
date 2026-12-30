@@ -1,18 +1,18 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { migrateState, useStore } from './store'
 import { parseBackup } from './backupFile'
-import { getCategory } from './templates'
+import { BUILTINS } from './templates'
 
 const st = () => useStore.getState()
 
-beforeEach(() => useStore.setState({ cards: [], openCardId: null, prompterCardId: null }))
+beforeEach(() => useStore.setState({ cards: [], templates: {}, openCardId: null, prompterCardId: null }))
 
 describe('store', () => {
   it('crée une fiche à partir du modèle de la catégorie', () => {
     const id = st().createCard('series-review')
     const card = st().cards.find((c) => c.id === id)!
     expect(card.status).toBe('idea')
-    expect(card.sections.map((s) => s.title)).toEqual(getCategory('series-review').sections.map((s) => s.title))
+    expect(card.sections.map((s) => s.title)).toEqual(BUILTINS.find((t) => t.id === 'series-review')!.blocks.map((s) => s.title))
     expect(new Set(card.sections.map((s) => s.id)).size).toBe(card.sections.length)
   })
 

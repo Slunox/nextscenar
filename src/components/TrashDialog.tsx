@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { RotateCcw, Trash2, X } from 'lucide-react'
 import { cardWords, useStore } from '../store'
 import { forgetCards, listDeleted, type Version } from '../history'
-import { getCategory } from '../templates'
+import { cardLook } from '../library'
 import { Modal } from '../ui'
 import { toast } from '../notify'
 
@@ -62,7 +62,7 @@ export default function TrashDialog({ onClose }: { onClose: () => void }) {
                 <div className="trash-info">
                   <strong>{v.card.title}</strong>
                   <span className="muted">
-                    {getCategory(v.card.categoryId).label} · {cardWords(v.card)} mots · supprimée le{' '}
+                    {cardLook(v.card).label} · {cardWords(v.card)} mots · supprimée le{' '}
                     {new Date(v.at).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })}
                   </span>
                 </div>

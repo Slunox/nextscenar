@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, X } from 'lucide-react'
-import type { Category, MediaInfo, StatusId } from '../types'
-import { CATEGORIES } from '../templates'
+import type { MediaInfo, StatusId, Template } from '../types'
+import { useVisibleTemplates } from '../library'
 import { useStore } from '../store'
+import { blockName } from '../variables'
 import { Modal } from '../ui'
 import { MediaPicker } from './MediaPicker'
 
@@ -19,13 +20,13 @@ export function NewCardDialog({
   const createCard = useStore((s) => s.createCard)
   const updateCard = useStore((s) => s.updateCard)
   const setOpen = useStore((s) => s.setOpenCard)
-  const [cat, setCat] = useState<Category | null>(null)
+  const [cat, setCat] = useState<Template | null>(null)
+  const templates = useVisibleTemplates()
   const [title, setTitle] = useState('')
 
   const create = (media?: MediaInfo) => {
     if (!cat) return
-    const prefix = cat.id === 'series-review' || cat.id === 'movie-review' ? 'Avis : ' : ''
-    const id = createCard(cat.id, media, title.trim() || (media ? prefix + media.title : undefined))
+    const id = createCard(cat.id, media, title.trim() || undefined)
     if (status !== 'idea') updateCard(id, { status })
     onClose()
     setTimeout(() => setOpen(id), 120)
@@ -51,7 +52,7 @@ export function NewCardDialog({
         <AnimatePresence mode="wait" initial={false}>
           {!cat ? (
             <motion.div key="cats" className="cat-grid" initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-              {CATEGORIES.map((c, i) => (
+              {templates.map((c, i) => (
                 <motion.button
                   key={c.id}
                   className="cat-tile"
@@ -65,10 +66,10 @@ export function NewCardDialog({
                   <b>{c.label}</b>
                   <small>{c.description}</small>
                   <div className="secs">
-                    {c.sections.slice(0, 5).map((s, j) => (
-                      <span key={j}>{s.title}</span>
+                    {c.blocks.slice(0, 5).map((s, j) => (
+                      <span key={j}>{blockName(s.title, c.vars)}</span>
                     ))}
-                    {c.sections.length > 5 && <span>+{c.sections.length - 5}</span>}
+                    {c.blocks.length > 5 && <span>+{c.blocks.length - 5}</span>}
                   </div>
                 </motion.button>
               ))}
@@ -100,7 +101,7 @@ export function NewCardDialog({
                 </>
               ) : (
                 <p className="hint">
-                  Astuce : chaque entrée du template ({cat.sections.filter((s) => s.withMedia).length || 'aucune'}) pourra être liée à un
+                  Astuce : chaque entrée du template ({cat.blocks.filter((s) => s.withMedia).length || 'aucune'}) pourra être liée à un
                   film ou une série depuis l’éditeur.
                 </p>
               )}
