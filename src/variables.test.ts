@@ -4,7 +4,7 @@ import { lookOf } from './library'
 import { useStore } from './store'
 import { BUILTINS, NO_PREFS, findTemplate, listTemplates, mergeTemplates, removedTemplates } from './templates'
 import type { Template, TemplateVar } from './types'
-import { adjustCard, buildSections, buildTitle, checkVar, defaultValues, expand, fillHtml, fillTitle, missingAnswers, removeVar, saveVar, varUses } from './variables'
+import { adjustCard, buildSections, buildTitle, checkVar, defaultValues, ensureFilm, expand, fillHtml, fillTitle, missingAnswers, removeVar, saveVar, setFilm, varUses } from './variables'
 
 const top = BUILTINS.find((t) => t.id === 'top5')!
 const values = (n: number, theme = 'films de SF', mentions = true) => ({ nombre: n, theme, mentions })
@@ -158,5 +158,20 @@ describe('bibliothèque', () => {
     expect(r.merged.a).toMatchObject({ gone: true })
     expect(r.merged.d).toBe(a)
     expect(r.newer.sort()).toEqual(['b', 'c'])
+  })
+})
+
+describe('film de la fiche', () => {
+  const free = BUILTINS.find((t) => t.id === 'free')!
+  it('écrit dans un texte, il est demandé à la création', () => {
+    expect(ensureFilm(free)).toBe(free)
+    expect(ensureFilm({ ...free, title: 'Avis : {{film}}' }).needsMedia).toBe(true)
+    expect(ensureFilm({ ...free, blocks: [{ id: 'b', title: '', content: '<p><span data-var="film"></span></p>' }] }).needsMedia).toBe(true)
+  })
+  it('retiré du modèle, il quitte les textes', () => {
+    const off = setFilm(BUILTINS.find((t) => t.id === 'movie-review')!, false)
+    expect(off).toMatchObject({ needsMedia: false, title: 'Avis :' })
+    expect(varUses(off, 'film')).toEqual([])
+    expect(setFilm(off, true)).toMatchObject({ needsMedia: true, title: 'Avis :' })
   })
 })

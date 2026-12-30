@@ -8,10 +8,11 @@ import { useStore } from '../../store'
 import { uid } from '../../uid'
 import { toast } from '../../notify'
 import { findTemplate, VAR_COLORS } from '../../templates'
-import { MAX_VARS, RANK, blockName, defaultValues, expand, removeVar, saveVar, varToken } from '../../variables'
+import { FILM, MAX_VARS, RANK, blockName, defaultValues, ensureFilm, expand, removeVar, saveVar, setFilm, varToken, varUses } from '../../variables'
 import { useIsMobile } from '../../useMobile'
 import { BlockEditor } from './BlockEditor'
 import { CardPreview } from './CardPreview'
+import { FilmPanel } from './FilmPanel'
 import { TemplateSettings } from './TemplateSettings'
 import { TemplateText } from './TemplateText'
 import { VarChip } from './VarChip'
@@ -51,6 +52,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>('model')
   const [side, setSide] = useState(() => localStorage.getItem('nextscenar-tpl-side') !== 'shut')
   const [panel, setPanel] = useState<Panel | null>(null)
+  const [filmPanel, setFilmPanel] = useState(false)
   const [adding, setAdding] = useState<string | null>(null)
   // réponses d'essai : elles ne changent pas celles par défaut
   const [tries, setTries] = useState<Values>({})
@@ -64,8 +66,9 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
     const st = useStore.getState()
     const cur = findTemplate(t.id, st.templates)
     if (!cur) return
-    const next = fn(cur)
-    if (next === cur) return
+    const edited = fn(cur)
+    if (edited === cur) return
+    const next = ensureFilm(edited)
     // une rafale de frappe compte pour une seule étape
     if (step || Date.now() - last.current > 900) {
       past.current = [...past.current.slice(-49), cur]
@@ -96,7 +99,15 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
   const editVar = (varId: string) => {
     const v = t.vars.find((x) => x.id === varId)
     if (v) setPanel({ initial: v, isNew: false })
-    else toast(varId === RANK ? 'Le rang se remplit tout seul : 1, 2, 3…' : 'Le nom du film choisi pour la fiche se remplit tout seul')
+    else if (varId === FILM) setFilmPanel(true)
+    else if (varId === RANK) toast('Le rang se remplit tout seul : 1, 2, 3…')
+  }
+  const switchFilm = (on: boolean) => {
+    const used = varUses(t, FILM).length > 0
+    change((c) => setFilm(c, on), true)
+    setFilmPanel(false)
+    if (on) toast('Le film sera demandé à la création : tape / dans un texte pour écrire son nom')
+    else if (used) toast('« Film de la fiche » retiré des textes du modèle', { label: 'Annuler', run: undo }, 6000)
   }
   const onSaveVar = (v: TemplateVar) => {
     change((c) => saveVar(c, v), true)
@@ -174,7 +185,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (panel || document.querySelector('.scrim.top, .tv-menu')) return
+      if (panel || filmPanel || document.querySelector('.scrim.top, .tv-menu')) return
       e.preventDefault()
       e.stopPropagation()
       if (adding) setAdding(null)
@@ -182,7 +193,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [adding, panel, onClose])
+  }, [adding, panel, filmPanel, onClose])
 
   const n = expand(t, values).length
   const count = `${n} bloc${n > 1 ? 's' : ''}`
@@ -252,12 +263,18 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
                   <TemplateText single id={`${t.id}-name`} value={t.title} label="Titre des fiches créées" placeholder="Titre des fiches (facultatif)" className="tpl-title" onChange={(title) => change((c) => ({ ...c, title }))} />
                   <div className="tpl-vars">
                     <b>Variables</b>
+                    {t.needsMedia && <VarChip id={FILM} vars={t.vars} onClick={() => editVar(FILM)} />}
                     {t.vars.map((v) => (
                       <VarChip key={v.id} id={v.id} vars={t.vars} onClick={() => editVar(v.id)} />
                     ))}
                     <button className="btn sm" onClick={() => newVar()}>
                       <Plus size={14} /> Nouvelle variable
                     </button>
+                    {!t.needsMedia && (
+                      <button className="btn sm" title="Demander un film ou une série à la création, et écrire son nom dans les textes" onClick={() => switchFilm(true)}>
+                        <Plus size={14} /> Film de la fiche
+                      </button>
+                    )}
                     <span className="hint">
                       {t.vars.length} sur {MAX_VARS}
                     </span>
@@ -289,7 +306,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
                   {preview}
                 </>
               )}
-              {tab === 'settings' && <TemplateSettings t={t} onChange={(patch, step) => change((c) => ({ ...c, ...patch }), step)} />}
+              {tab === 'settings' && <TemplateSettings t={t} onFilm={switchFilm} onChange={(patch, step) => change((c) => ({ ...c, ...patch }), step)} />}
             </div>
           </div>
           {showSide && (
@@ -318,6 +335,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
       </motion.div>
       <AnimatePresence>
         {panel && <VarPanel key={panel.initial.id} template={t} {...panel} onSave={onSaveVar} onRemove={onRemoveVar} onClose={() => setPanel(null)} />}
+        {filmPanel && <FilmPanel key="film" template={t} onRemove={() => switchFilm(false)} onClose={() => setFilmPanel(false)} />}
       </AnimatePresence>
     </div>
   )

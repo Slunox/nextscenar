@@ -8,7 +8,7 @@ import { Switch } from '../../ui'
 const EMOJIS = ['🎬', '📺', '🏆', '🍿', '🗓️', '📰', '✨', '⚔️', '🎭', '🎮', '🎧', '📚', '💡', '🔥', '❤️', '😱', '🤔', '🚀', '👑', '🧪', '🎤', '📷', '🌍', '⭐']
 
 /** Identité du modèle, et ce qu'il pose d'office dans chaque fiche */
-export function TemplateSettings({ t, onChange }: { t: Template; onChange: (patch: Partial<Template>, step?: boolean) => void }) {
+export function TemplateSettings({ t, onFilm, onChange }: { t: Template; onFilm: (on: boolean) => void; onChange: (patch: Partial<Template>, step?: boolean) => void }) {
   const [tag, setTag] = useState('')
   const addTag = () => {
     const v = normalizeTag(tag)
@@ -44,9 +44,9 @@ export function TemplateSettings({ t, onChange }: { t: Template; onChange: (patc
       <div className="vp-switch">
         <div className="grow">
           <b>La fiche porte sur un film ou une série</b>
-          <span className="hint">Il est demandé à la création, avec son affiche et ses infos</span>
+          <span className="hint">Il est demandé à la création, avec son affiche et ses infos ; la variable « Film de la fiche » écrit son nom</span>
         </div>
-        <Switch label="La fiche porte sur un film ou une série" on={t.needsMedia} onChange={(needsMedia) => onChange({ needsMedia }, true)} />
+        <Switch label="La fiche porte sur un film ou une série" on={t.needsMedia} onChange={onFilm} />
       </div>
       <h3>Rempli d’office dans chaque fiche</h3>
       <div className="field">

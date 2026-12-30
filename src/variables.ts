@@ -287,6 +287,12 @@ export function removeVar(t: Template, id: string): Template {
   }
 }
 
+/** La fiche porte sur un film, ou non ; sans lui, sa variable est retirée des textes */
+export const setFilm = (t: Template, on: boolean): Template => ({ ...(on ? t : removeVar(t, FILM)), needsMedia: on })
+
+/** « Film de la fiche » écrit quelque part : le film doit être demandé à la création */
+export const ensureFilm = (t: Template): Template => (!t.needsMedia && varUses(t, FILM).length ? { ...t, needsMedia: true } : t)
+
 /** Enregistre une variable ; les conditions qui visaient une réponse renommée la suivent */
 export function saveVar(t: Template, v: TemplateVar): Template {
   const old = t.vars.find((x) => x.id === v.id)

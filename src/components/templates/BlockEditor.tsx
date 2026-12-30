@@ -45,6 +45,17 @@ export function BlockEditor({
   const cond = block.showIf && vars.find((v) => v.id === block.showIf!.varId)
 
   const repeat = (varId: string) => onChange({ repeat: { varId, asc: block.repeat?.asc }, title: withRank(block.title) })
+  /** le rang n'existe que dans un bloc répété : l'insérer ailleurs répète le bloc */
+  const onRank = block.repeat
+    ? undefined
+    : (then: () => void) => {
+        const start = (varId: string) => {
+          onChange({ repeat: { varId, asc: true } })
+          then()
+        }
+        if (numbers.length) start(numbers[0].id)
+        else onNeedVar('number', start)
+      }
   const condition = (v: Pick<TemplateVar, 'id' | 'type' | 'options'>) => onChange({ showIf: { varId: v.id, is: v.type === 'choice' ? v.options?.[0] : true } })
   const setItem = (id: string, content: string) => onChange({ items: items.map((i) => (i.id === id ? { ...i, content } : i)) })
   const setItems = (list: typeof items) => onChange({ items: list.length ? list : undefined })
@@ -104,7 +115,7 @@ export function BlockEditor({
       <article className={`section${block.spoiler ? ' spoiler' : ''}${block.tone ? ` tone-${block.tone}` : ''}`}>
         <SectionRail section={block} index={index} onChange={onChange} />
         <div className="section-head">
-          <TemplateText single id={`${block.id}-title`} value={block.title} rank={!!block.repeat} label="Titre du bloc" placeholder="Titre du bloc" className="tb-title" onChange={(title) => onChange({ title })} />
+          <TemplateText single id={`${block.id}-title`} value={block.title} rank onRank={onRank} label="Titre du bloc" placeholder="Titre du bloc" className="tb-title" onChange={(title) => onChange({ title })} />
           {block.spoiler && <span className="spoiler-tag">Spoiler</span>}
           <div className="section-tools">
             <button ref={setActivatorNodeRef} className="btn ghost sm icon tb-grip" title="Glisser pour déplacer (au clavier : Espace puis les flèches)" {...attributes} {...listeners} aria-label="Déplacer le bloc">
@@ -148,13 +159,13 @@ export function BlockEditor({
         )}
 
         {active && <EditorToolbar key={active.id} id={active.id} editor={active.editor} ids={[block.id, ...items.map((i) => i.id)]} />}
-        <TemplateText main id={block.id} value={block.content} rank={!!block.repeat} label="Texte du bloc" onChange={(content) => onChange({ content })} onActive={onActive} />
+        <TemplateText main id={block.id} value={block.content} rank onRank={onRank} label="Texte du bloc" onChange={(content) => onChange({ content })} onActive={onActive} />
         {items.length > 0 && (
           <div className="subs">
             {items.map((i) => (
               <div key={i.id} className="sub">
                 <div className="sub-row">
-                  <TemplateText id={i.id} value={i.content} rank={!!block.repeat} label="Texte du sous-bloc" placeholder="Texte du sous-bloc (peut rester vide)" onChange={(content) => setItem(i.id, content)} onActive={onActive} />
+                  <TemplateText id={i.id} value={i.content} rank onRank={onRank} label="Texte du sous-bloc" placeholder="Texte du sous-bloc (peut rester vide)" onChange={(content) => setItem(i.id, content)} onActive={onActive} />
                   <div className="section-tools">
                     <button className="btn ghost sm icon danger" title="Supprimer le sous-bloc" onClick={() => setItems(items.filter((x) => x.id !== i.id))}>
                       <Trash2 size={13} />

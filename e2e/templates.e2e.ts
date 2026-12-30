@@ -124,6 +124,59 @@ test('variables : « / » insère, crée et insère ; renommer se voit partout ;
   await expect(text.locator('.tv-chip')).toHaveCount(2)
 })
 
+test('« Film de la fiche » et « Rang » s’ajoutent à n’importe quel modèle, et se retirent', async ({ page }) => {
+  await seed(page, [card])
+  await openLibrary(page)
+  await page.getByRole('button', { name: /Partir de zéro/ }).click()
+  const bar = page.locator('.tpl-vars')
+  const menu = page.getByRole('menu', { name: 'Insérer une variable' })
+  const title = page.getByRole('textbox', { name: 'Titre des fiches créées' })
+  const film = { name: 'Film de la fiche' }
+
+  // par la liste « / » : le film sera demandé à la création
+  await title.click()
+  await page.keyboard.type('Avis : /')
+  await menu.getByRole('menuitem', film).click()
+  await expect(title.locator('.tv-chip')).toHaveText('Film de la fiche')
+  await expect(bar.locator('.tv-chip')).toHaveText('Film de la fiche')
+  await expect(page.locator('.tpl-side .cp-title b')).toHaveText('Avis : Le film choisi')
+
+  // retiré, il quitte aussi les textes ; annuler le remet
+  await bar.locator('.tv-chip').click()
+  await expect(page.locator('.vp-uses li')).toHaveText(['Titre de la fiche'])
+  await page.getByRole('button', { name: 'Retirer du modèle' }).click()
+  await expect(title.locator('.tv-chip')).toHaveCount(0)
+  await expect(bar.locator('.tv-chip')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await expect(title.locator('.tv-chip')).toHaveCount(1)
+  await bar.locator('.tv-chip').click()
+  await page.getByRole('button', { name: 'Retirer du modèle' }).click()
+
+  // ou par le bouton de la barre
+  await bar.getByRole('button', film).click()
+  await expect(bar.locator('.tv-chip')).toHaveText('Film de la fiche')
+
+  // le rang dans un bloc simple : le nombre est créé, le bloc se répète
+  const block = page.locator('.tb').first()
+  await block.getByRole('textbox', { name: 'Titre du bloc' }).click()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' /')
+  await menu.getByRole('menuitem', { name: 'Rang' }).click()
+  await page.locator('.vp').getByRole('textbox', { name: 'Nom', exact: true }).fill('Places')
+  await page.locator('.vp').getByRole('button', { name: /Créer/ }).click()
+  await expect(block.locator('.tb-cap.rep')).toBeVisible()
+  await expect(block.locator('.tb-title .tv-chip')).toHaveText('Rang')
+  await expect(page.locator('.tpl-side .cp-item')).toHaveCount(5)
+  await expect(page.locator('.tpl-side .cp-body > b').last()).toContainText('5')
+  await closeTo(page)
+  await expect(page.locator('.tpl-editor')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.tpl-tiles')).toHaveCount(0)
+
+  await newCard(page, 'Nouveau modèle')
+  await expect(page.locator('.modal')).toContainText('De quel film ou série parles-tu ?')
+})
+
 test('« Essayer avec » change l’aperçu, sans toucher au modèle', async ({ page }) => {
   await openTop(page)
   const bar = page.locator('.tpl-try')

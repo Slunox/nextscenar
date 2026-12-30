@@ -66,6 +66,7 @@ export function TemplateText({
   single,
   main,
   rank,
+  onRank,
   label,
   placeholder,
   className = '',
@@ -77,8 +78,10 @@ export function TemplateText({
   /** titre, sur une ligne */
   single?: boolean
   main?: boolean
-  /** dans un bloc répété : la variable « Rang » est proposée */
+  /** dans un bloc : la variable « Rang » est proposée */
   rank?: boolean
+  /** bloc pas encore répété : le répète, puis insère le rang */
+  onRank?: (then: () => void) => void
   label: string
   placeholder?: string
   className?: string
@@ -88,7 +91,10 @@ export function TemplateText({
   const { vars, film, onCreate } = useTpl()
   const [menu, setMenu] = useState<{ x: number; y: number; up: boolean } | null>(null)
   const [index, setIndex] = useState(0)
-  const ids = [...(rank ? [RANK] : []), ...(film ? [FILM] : []), ...vars.map((v) => v.id)]
+  // toujours proposés, même si le modèle ne s'en sert pas encore : ils passent alors après les autres
+  const ready = [...(rank && !onRank ? [RANK] : []), ...(film ? [FILM] : []), ...vars.map((v) => v.id)]
+  const ids = [...ready, ...(film ? [] : [FILM]), ...(rank && onRank ? [RANK] : [])]
+  const extra = (id: string) => (ready.includes(id) ? undefined : id === FILM ? 'Demandé à la création' : 'Répète le bloc : 1, 2, 3…')
 
   const read = (e: Editor) => (single ? titleText(e) : e.isEmpty ? '' : e.getHTML())
   const box = useRef<HTMLDivElement>(null)
@@ -135,8 +141,9 @@ export function TemplateText({
     setMenu(null)
   }
   const choose = (i: number) => {
-    if (i < ids.length) return insert(ids[i])
+    if (i < ids.length && !(ids[i] === RANK && onRank)) return insert(ids[i])
     setMenu(null)
+    if (i < ids.length) return onRank!(() => insert(RANK))
     onCreate(insert)
   }
 
@@ -190,11 +197,14 @@ export function TemplateText({
             {ids.map((v, i) => {
               const face = varFace(v, vars)!
               return (
-                <button key={v} role="menuitem" className={i === index ? 'on' : ''} style={{ ['--k' as string]: face.color }} onMouseEnter={() => setIndex(i)} onClick={() => choose(i)}>
+                <button key={v} ref={i === index ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined} role="menuitem" className={i === index ? 'on' : ''} style={{ ['--k' as string]: face.color }} onMouseEnter={() => setIndex(i)} onClick={() => choose(i)}>
                   <span className="tv-ico">
                     <face.Icon size={15} />
                   </span>
-                  {face.name}
+                  <span>
+                    {face.name}
+                    {extra(v) && <small>{extra(v)}</small>}
+                  </span>
                 </button>
               )
             })}
