@@ -16,12 +16,13 @@ import { applyTheme, resolveTheme } from './theme'
 import { cloudEnabled, useCloud } from './cloud'
 import { useTagFilter } from './tagUtils'
 import { TagFilter } from './components/TagFilter'
+import { TemplateFilter } from './components/TemplateFilter'
 import { STATUSES } from './templates'
 import { lazyScreen } from './lazyScreen'
-import { openLibrary, useLibrary, useRemovedTemplates, useTemplates } from './library'
+import { openLibrary, useLibrary } from './library'
 import { cardWords, formatDuration, useStore } from './store'
 import { Toasts } from './ui'
-import type { StatusId, Template } from './types'
+import type { StatusId } from './types'
 import { useToday } from './clock'
 
 // écrans lourds chargés à la demande (l'éditeur embarque TipTap) : le tableau s'affiche plus vite
@@ -53,7 +54,9 @@ export default function App() {
   const prompterId = useStore((s) => s.prompterCardId)
   const readerId = useStore((s) => s.readerCardId)
   const [query, setQuery] = useState('')
-  const [cat, setCat] = useState<string | null>(null)
+  const [picked, setCat] = useState<string | null>(null)
+  // plus aucune fiche de ce modèle : le filtre s'enlève
+  const cat = cards.some((c) => c.categoryId === picked) ? picked : null
   const tag = useTagFilter((s) => s.tag)
   const [newIn, setNewIn] = useState<StatusId | null>(null)
   const [settings, setSettings] = useState(false)
@@ -90,13 +93,6 @@ export default function App() {
   )
   // les cartes affichent l'extrait trouvé
   useEffect(() => useSearch.setState({ words }), [words])
-
-  // un modèle masqué ou supprimé garde son filtre tant que des fiches l'utilisent
-  const templates = useTemplates()
-  const hidden = useStore((s) => s.templatePrefs.hidden)
-  const removed = useRemovedTemplates()
-  const used = (t: Template) => cards.some((c) => c.categoryId === t.id)
-  const chips = [...templates.filter((t) => !hidden.includes(t.id) || used(t)), ...removed.filter(used)]
 
   const openCard = cards.find((c) => c.id === openId)
   const prompterCard = cards.find((c) => c.id === prompterId)
@@ -194,16 +190,7 @@ export default function App() {
         </header>
 
         <nav className="filterbar">
-          <div className="chips">
-            <button className={`chip${!cat ? ' on' : ''}`} onClick={() => setCat(null)}>
-              Tout
-            </button>
-            {chips.map((c) => (
-              <button key={c.id} className={`chip${cat === c.id ? ' on' : ''}`} style={{ ['--c' as string]: c.color }} onClick={() => setCat(cat === c.id ? null : c.id)}>
-                {c.emoji} {c.label}
-              </button>
-            ))}
-          </div>
+          <TemplateFilter cards={cards} value={cat} onChange={setCat} />
           <TagFilter />
           <div className="view-switch">
             {([

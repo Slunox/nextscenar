@@ -168,8 +168,7 @@ a { color: var(--amber); }
 .search input::placeholder { color: var(--faint); }
 .kbd { font-size: 11px; color: var(--faint); border: 1px solid var(--line-2); border-radius: 6px; padding: 1px 6px; font-family: var(--font); }
 
-.chips { display: flex; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; padding: 2px; scrollbar-width: none; }
-.chips::-webkit-scrollbar { display: none; }
+.chips { position: relative; display: flex; gap: 6px; flex: 1; min-width: 0; padding: 2px 0; }
 .chip {
   flex: none; display: inline-flex; align-items: center; gap: 6px;
   padding: 6px 11px; border-radius: 99px; font-size: 12.5px; font-weight: 500; color: var(--muted);
@@ -661,7 +660,14 @@ input[type=range] { accent-color: var(--pink); }
 
 /* ---------- Barre filtres + vue ---------- */
 .filterbar { display: flex; align-items: center; gap: 14px; padding: 12px 24px 0; }
-.filterbar .chips { flex: 1; min-width: 0; mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+.chips-ruler { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+.chips-ruler > div { display: flex; width: max-content; }
+.chips .chip { white-space: nowrap; }
+.chips .chip b { font-weight: inherit; max-width: min(200px, 40vw); overflow: hidden; text-overflow: ellipsis; }
+.more-filter { position: relative; flex: none; }
+.more-filter .tag-menu { width: 260px; }
+.more-filter .tag-menu-item:hover, .more-filter .tag-menu-item:focus-visible { background: color-mix(in srgb, var(--c) 16%, transparent); }
+.more-filter .tag-menu-item b { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
 .col-empty.first { cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; font: inherit; font-weight: 600; color: var(--text); border-color: color-mix(in srgb, var(--violet) 55%, transparent); background: color-mix(in srgb, var(--violet) 10%, transparent); animation: firstPulse 2.4s var(--ease) infinite; }
 .col-empty.first:hover { background: color-mix(in srgb, var(--violet) 18%, transparent); transform: translateY(-2px); }
 @keyframes firstPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--violet) 0%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--violet) 14%, transparent), 0 10px 30px -12px var(--violet); } }
@@ -775,10 +781,11 @@ input[type=range] { accent-color: var(--pink); }
   .filterbar { gap: 8px; padding: 8px 14px 0; }
   .view-switch { flex: 1; }
   .view-switch button { flex: 1; justify-content: center; padding: 8px 10px; }
-  .filterbar .chips { padding-right: 20px; mask-image: linear-gradient(to right, #000 calc(100% - 20px), transparent); }
   /* le bouton Tags est à gauche de l'écran : son menu s'ouvre vers la droite */
   .tag-menu { right: auto; left: 0; transform-origin: top left; width: min(280px, calc(100vw - 28px)); }
   .tag-menu-item { min-height: 40px; font-size: 14px; }
+  .more-filter { position: static; }
+  .more-filter .tag-menu { left: 0; right: 0; width: auto; }
   /* menus déroulants (Exporter…) : calés sur la largeur de l'écran plutôt que sur leur bouton */
   .menu { left: 12px !important; right: 12px !important; min-width: 0; }
   .menu button { min-height: 44px; }

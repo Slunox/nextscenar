@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Hash, X } from 'lucide-react'
 import { tagHue, useAllTags, useTagFilter } from '../tagUtils'
+import { useDismiss } from '../useDismiss'
 
 /** Bouton « Tags » de la barre de filtres : liste des tags utilisés, un clic pour filtrer */
 export function TagFilter() {
@@ -12,17 +13,7 @@ export function TagFilter() {
   const [q, setQ] = useState('')
   const ref = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    if (!open) return
-    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    window.addEventListener('pointerdown', close)
-    window.addEventListener('keydown', esc)
-    return () => {
-      window.removeEventListener('pointerdown', close)
-      window.removeEventListener('keydown', esc)
-    }
-  }, [open])
+  useDismiss(open, setOpen, ref)
 
   // tag filtré qui n'existe plus (supprimé de toutes les fiches) : on retire le filtre
   useEffect(() => {
