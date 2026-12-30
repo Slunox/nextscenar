@@ -113,6 +113,9 @@ export function mergeCards(base: Card | null, local: Card, remote: Card, now = D
   card.tags = mergeSet(b.tags ?? [], local.tags ?? [], remote.tags ?? [])
   card.checklist = mergeList(b.checklist ?? [], local.checklist ?? [], remote.checklist ?? [], (x, l, r) => mergeCheck(x, l, r, tie))
   card.sections = mergeList(b.sections ?? [], local.sections ?? [], remote.sections ?? [], (x, l, r) => mergeSection(x, l, r, tie, now))
+  // prises : celles des deux appareils, dans l'ordre du tournage
+  const takes = mergeList(b.takes ?? [], local.takes ?? [], remote.takes ?? [], (_, l) => l).sort((x, y) => x.at - y.at)
+  card.takes = takes.length ? takes : undefined
   card.createdAt = Math.min(local.createdAt, remote.createdAt)
   card.updatedAt = Math.max(local.updatedAt, remote.updatedAt, now)
   for (const k of Object.keys(card) as (keyof Card)[]) if (card[k] === undefined) delete card[k]

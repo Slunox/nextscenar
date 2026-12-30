@@ -32,6 +32,17 @@ describe('mergeCards', () => {
     expect(m.sections.some((s) => s.conflict)).toBe(false)
   })
 
+  it('garde les prises marquées sur chaque appareil, et respecte celles retirées', () => {
+    const take = (id: string, at: number) => ({ id, at, t: 0, section: 'A', good: true })
+    const start = card({ takes: [take('t1', 1), take('t2', 2)] })
+    const phone = { ...start, updatedAt: 30, takes: [take('t2', 2), take('t4', 4)] }
+    const pc = { ...start, updatedAt: 20, takes: [take('t1', 1), take('t2', 2), take('t3', 3)] }
+    expect(mergeCards(start, phone, pc).takes?.map((t) => t.id)).toEqual(['t2', 't3', 't4'])
+    // fiche renommée ici pendant que l'autre appareil note des prises
+    expect(mergeCards(base, { ...base, title: 'X', updatedAt: 50 }, { ...base, takes: [take('t1', 1)] }).takes).toHaveLength(1)
+    expect('takes' in mergeCards(base, base, base)).toBe(false)
+  })
+
   it('même section modifiée des deux côtés : rien n’est perdu, l’autre version est mise de côté', () => {
     const phone = withSection({ ...base, updatedAt: 20 }, 'b', { content: '<p>B téléphone</p>' })
     const pc = withSection({ ...base, updatedAt: 30 }, 'b', { content: '<p>B PC, plus long</p>' })

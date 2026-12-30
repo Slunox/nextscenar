@@ -30,12 +30,16 @@ export function parseBackup(text: string, now = Date.now()): { cards: Card[]; sk
       content: str(s.content),
     }))
     const checklist = (Array.isArray(c.checklist) ? c.checklist : []).filter(isObj).map((i) => ({ id: str(i.id) || uid(), text: str(i.text), done: i.done === true }))
+    const takes = (Array.isArray(c.takes) ? c.takes : [])
+      .filter(isObj)
+      .map((t) => ({ id: str(t.id) || uid(), at: num(t.at, now), t: num(t.t, 0), section: str(t.section), good: t.good === true }))
     cards.push({
       ...(c as unknown as Card),
       categoryId: str(c.categoryId, 'free'),
       status: (STATUS_IDS.has(c.status as string) ? c.status : 'idea') as StatusId,
       sections,
       checklist,
+      takes: takes.length ? takes : undefined,
       tags: (Array.isArray(c.tags) ? c.tags : []).filter((t): t is string => typeof t === 'string'),
       createdAt: num(c.createdAt, now),
       updatedAt: num(c.updatedAt, now),
