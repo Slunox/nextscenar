@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-import { seed } from './helpers'
+import { seed, settled } from './helpers'
 
 const card = { id: 'c1', title: 'Fiche témoin', sections: [{ title: 'Intro', content: '<p>Bonjour</p>' }] }
 
@@ -31,9 +31,12 @@ test('éditeur : déplacer, dupliquer, insérer, supprimer un bloc, et annuler',
   // chaque touche attend que la précédente soit prise en compte (annonce pour lecteur d'écran), même sur une machine lente
   const said = page.locator('.tpl-editor [aria-live], body > [aria-live]').filter({ hasText: 'was moved over' })
   await expect(said).toHaveCount(1)
+  // en attrapant le bloc, la page défile pour le montrer : une flèche pressée avant la fin partirait de l'ancienne position
+  await settled(page.locator('.tpl-scroll'))
   const before = await said.innerText()
   await page.keyboard.press('ArrowUp')
   await expect(said).not.toHaveText(before)
+  await settled(page.locator('.tpl-scroll'))
   await page.keyboard.press('Space')
   await expect.poll(() => names(page).then((n) => n[2])).toBe('Outro')
 

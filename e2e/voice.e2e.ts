@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { fakeSpeech, para, say, seed } from './helpers'
+import { fakeSpeech, para, say, seed, settled } from './helpers'
 
 test('dicter une section : ponctuation, majuscules, nouveau paragraphe', async ({ page }) => {
   await fakeSpeech(page)
@@ -34,13 +34,7 @@ test('prompteur à la voix : le texte avance quand on parle et attend quand on s
   await say(page, 'phrase numéro 7 où le chat gris traverse lentement')
   await expect.poll(top).toBeGreaterThan(start + 200)
   // le défilement finit en douceur, plus ou moins vite selon la machine
-  await expect
-    .poll(async () => {
-      const a = await top()
-      await page.waitForTimeout(500)
-      return Math.abs((await top()) - a)
-    })
-    .toBeLessThan(2)
+  await settled(page.locator('.prompter-scroll'))
   const reading = await top()
   // on se tait : le texte ne bouge plus
   await page.waitForTimeout(1000)

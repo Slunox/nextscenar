@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test'
+import type { Browser, Locator, Page } from '@playwright/test'
 
 type SeedCard = { id: string; title: string; status?: string; sections: { title: string; content: string }[]; [k: string]: unknown }
 
@@ -27,6 +27,23 @@ export async function seed(page: Page, cards: SeedCard[]) {
 
 export const para = (n: number, text = 'On sent que chaque plan a été pensé, chaque silence pesé, et la mise en scène laisse respirer les personnages.') =>
   Array.from({ length: n }, () => `<p>${text}</p>`).join('')
+
+/** attend la fin d'un défilement : 20 images de suite sans bouger, quelle que soit la vitesse de la machine */
+export const settled = (scroller: Locator) =>
+  scroller.evaluate(
+    (el) =>
+      new Promise<void>((done) => {
+        let last = el.scrollTop
+        let still = 0
+        const frame = () => {
+          still = Math.abs(el.scrollTop - last) < 1 ? still + 1 : 0
+          last = el.scrollTop
+          if (still < 20) requestAnimationFrame(frame)
+          else done()
+        }
+        requestAnimationFrame(frame)
+      }),
+  )
 
 /**
  * Remplace la reconnaissance vocale du navigateur par une fausse, pilotée par le test :
