@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Download, ExternalLink, KeyRound, Trash2, Upload, X } from 'lucide-react'
+import { Download, ExternalLink, KeyRound, LayoutTemplate, Trash2, Upload, X } from 'lucide-react'
 import { DEFAULT_TMDB_KEY, useStore } from '../store'
 import { cloudEnabled } from '../cloud'
 import { Modal, Switch } from '../ui'
@@ -8,6 +8,7 @@ import { enableNotifications, notificationsWanted } from '../reminders'
 import { searchMedia } from '../tmdb'
 import { backupLabel, exportBackup } from '../backup'
 import { parseBackup } from '../backupFile'
+import { openLibrary } from '../library'
 
 export function SettingsDialog({ onClose, onOpenTrash }: { onClose: () => void; onOpenTrash: () => void }) {
   const settings = useStore((s) => s.settings)
@@ -110,6 +111,19 @@ export function SettingsDialog({ onClose, onOpenTrash }: { onClose: () => void; 
               </button>
             ))}
           </div>
+        </div>
+        <div className="field">
+          <label>Modèles de fiches</label>
+          <button
+            className="btn"
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => {
+              onClose()
+              openLibrary()
+            }}
+          >
+            <LayoutTemplate size={15} /> Gérer mes modèles
+          </button>
         </div>
         <Notifications />
         <div className="field">

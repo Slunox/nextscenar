@@ -61,11 +61,12 @@ export function Ring({ value, size = 22, color = '#4ade80' }: { value: number; s
   )
 }
 
-export function Switch({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
-  return <button type="button" className={`switch${on ? ' on' : ''}`} onClick={() => onChange(!on)} aria-pressed={on} />
+export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: string }) {
+  return <button type="button" className={`switch${on ? ' on' : ''}`} onClick={() => onChange(!on)} aria-pressed={on} aria-label={label} />
 }
 
-export function Modal({ children, onClose, width }: { children: ReactNode; onClose: () => void; width?: number }) {
+/** `side` : panneau sur le bord droit (en bas sur téléphone) ; `top` : au-dessus d'un éditeur plein écran */
+export function Modal({ children, onClose, width, side, top }: { children: ReactNode; onClose: () => void; width?: number; side?: boolean; top?: boolean }) {
   // Échap ferme la fenêtre du dessus, sans fermer aussi ce qu'il y a derrière (la fiche ouverte…)
   const close = useRef(onClose)
   useLayoutEffect(() => {
@@ -87,7 +88,7 @@ export function Modal({ children, onClose, width }: { children: ReactNode; onClo
   return (
     <motion.div
       ref={ref}
-      className="scrim"
+      className={`scrim${side ? ' drawer' : ''}${top ? ' top' : ''}`}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -96,9 +97,9 @@ export function Modal({ children, onClose, width }: { children: ReactNode; onClo
       <motion.div
         className="modal"
         style={width ? { width: `min(${width}px, 100%)` } : undefined}
-        initial={{ opacity: 0, y: 30, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 20, scale: 0.97 }}
+        initial={side ? { opacity: 0, x: 60 } : { opacity: 0, y: 30, scale: 0.96 }}
+        animate={side ? { opacity: 1, x: 0 } : { opacity: 1, y: 0, scale: 1 }}
+        exit={side ? { opacity: 0, x: 40 } : { opacity: 0, y: 20, scale: 0.97 }}
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
       >
         {children}

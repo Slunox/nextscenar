@@ -3,7 +3,7 @@ import type { Section } from '../../types'
 import { TonePick } from './TonePick'
 
 /** Sous le numéro de la section : marquage spoiler et avis (positif / neutre / négatif) */
-export function SectionRail({ section, index, onChange }: { section: Section; index: number; onChange: (patch: Partial<Section>) => void }) {
+export function SectionRail({ section, index, onChange }: { section: Pick<Section, 'spoiler' | 'tone'>; index: number; onChange: (patch: Pick<Partial<Section>, 'spoiler' | 'tone'>) => void }) {
   return (
     <div className="section-rail">
       <span className="section-num">{String(index + 1).padStart(2, '0')}</span>

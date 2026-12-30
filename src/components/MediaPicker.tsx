@@ -11,15 +11,18 @@ export function MediaPicker({
   onPick,
   initialQuery = '',
   onOpenSettings,
+  only,
 }: {
   onPick: (m: MediaInfo) => void
   initialQuery?: string
   onOpenSettings?: () => void
+  /** films ou séries seulement */
+  only?: MediaType
 }) {
   const hasKey = useStore((s) => !!effectiveTmdbKey(s.settings))
   const [tab, setTab] = useState<Tab>('search')
   const [q, setQ] = useState(initialQuery)
-  const [type, setType] = useState<MediaType | ''>('')
+  const [type, setType] = useState<MediaType | ''>(only ?? '')
   const [results, setResults] = useState<SearchResult[]>([])
   const [loading, setLoading] = useState(false)
   const [picking, setPicking] = useState<number | null>(null)
@@ -83,12 +86,16 @@ export function MediaPicker({
         <button className={tab === 'search' ? 'on' : ''} onClick={() => setTab('search')}>
           Rechercher
         </button>
-        <button className={tab === 'movie' ? 'on' : ''} onClick={() => setTab('movie')}>
-          Films à venir
-        </button>
-        <button className={tab === 'tv' ? 'on' : ''} onClick={() => setTab('tv')}>
-          Séries en cours
-        </button>
+        {only !== 'tv' && (
+          <button className={tab === 'movie' ? 'on' : ''} onClick={() => setTab('movie')}>
+            Films à venir
+          </button>
+        )}
+        {only !== 'movie' && (
+          <button className={tab === 'tv' ? 'on' : ''} onClick={() => setTab('tv')}>
+            Séries en cours
+          </button>
+        )}
       </div>
       {tab === 'search' && (
         <div className="row">
@@ -97,11 +104,13 @@ export function MediaPicker({
             <input autoFocus placeholder="Titre d’un film ou d’une série…" value={q} onChange={(e) => setQ(e.target.value)} />
             {loading && <span className="spinner" />}
           </div>
-          <select className="select" style={{ width: 130 }} value={type} onChange={(e) => setType(e.target.value as MediaType | '')}>
-            <option value="">Tout</option>
-            <option value="tv">Séries</option>
-            <option value="movie">Films</option>
-          </select>
+          {!only && (
+            <select className="select" style={{ width: 130 }} value={type} onChange={(e) => setType(e.target.value as MediaType | '')}>
+              <option value="">Tout</option>
+              <option value="tv">Séries</option>
+              <option value="movie">Films</option>
+            </select>
+          )}
         </div>
       )}
       {error && (

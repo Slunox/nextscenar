@@ -1,6 +1,6 @@
 import { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, BarChart3, Download, Moon, Plus, Search, Settings, Sparkles, Sun, Trash2 } from 'lucide-react'
+import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, BarChart3, Download, LayoutTemplate, Moon, Plus, Search, Settings, Sparkles, Sun, Trash2 } from 'lucide-react'
 import { Logo } from './components/Logo'
 import { Board } from './components/Board'
 import { NewCardDialog } from './components/NewCardDialog'
@@ -17,7 +17,7 @@ import { cloudEnabled, useCloud } from './cloud'
 import { useTagFilter } from './tagUtils'
 import { TagFilter } from './components/TagFilter'
 import { STATUSES } from './templates'
-import { useTemplates } from './library'
+import { openLibrary, useLibrary, useTemplates } from './library'
 import { cardWords, formatDuration, useStore } from './store'
 import { Toasts } from './ui'
 import type { StatusId } from './types'
@@ -33,6 +33,8 @@ const CalendarView = lazy(() => loadCalendar().then((m) => ({ default: m.Calenda
 const Reader = lazy(() => loadReader().then((m) => ({ default: m.Reader })))
 const Prompter = lazy(() => loadPrompter().then((m) => ({ default: m.Prompter })))
 const StatsDialog = lazy(() => import('./components/StatsDialog'))
+const TemplateLibrary = lazy(() => import('./components/templates/TemplateLibrary'))
+const TemplateEditor = lazy(() => import('./components/templates/TemplateEditor'))
 const TrashDialog = lazy(() => import('./components/TrashDialog'))
 const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })))
 
@@ -47,6 +49,8 @@ function preloadScreens() {
   })
 }
 
+const closeLibrary = () => useLibrary.setState({ open: false })
+const closeTemplate = () => useLibrary.setState({ editing: null })
 
 export default function App() {
   const cards = useStore((s) => s.cards)
@@ -63,6 +67,8 @@ export default function App() {
   const [palette, setPalette] = useState(0)
   const [stats, setStats] = useState(false)
   const [trash, setTrash] = useState(false)
+  const library = useLibrary((s) => s.open)
+  const editing = useLibrary((s) => s.editing)
   const [view, setView] = useState<'board' | 'calendar'>(() => (localStorage.getItem('nextscenar-view') === 'calendar' ? 'calendar' : 'board'))
   useEffect(() => localStorage.setItem('nextscenar-view', view), [view])
   useEffect(preloadScreens, [])
@@ -116,7 +122,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable=true]')
-      if (typing || gate || openId || prompterId || readerId || newIn || settings || stats || trash || !!palette) return
+      if (typing || gate || openId || prompterId || readerId || newIn || settings || stats || trash || library || editing || !!palette) return
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault()
         setNewIn('idea')
@@ -128,7 +134,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openId, prompterId, readerId, newIn, settings, stats, trash, gate, palette])
+  }, [openId, prompterId, readerId, newIn, settings, stats, trash, library, editing, gate, palette])
 
   const themeNow = resolveTheme(themePref)
   const actions = useMemo<Command[]>(
@@ -144,6 +150,7 @@ export default function App() {
         run: () => useStore.getState().updateSettings({ theme: themeNow === 'dark' ? 'light' : 'dark' }),
       },
       { id: 'stats', label: 'Statistiques', icon: <BarChart3 size={16} />, keywords: 'stats publiées mois série rythme', run: () => setStats(true) },
+      { id: 'templates', label: 'Mes modèles', icon: <LayoutTemplate size={16} />, keywords: 'modele template bibliothèque variables format créer', run: openLibrary },
       { id: 'backup', label: 'Exporter une sauvegarde (JSON)', icon: <Download size={16} />, keywords: 'sauvegarde backup export', run: exportBackup },
       { id: 'trash', label: 'Corbeille', icon: <Trash2 size={16} />, keywords: 'supprimées restaurer récupérer effacer', run: () => setTrash(true) },
       { id: 'settings', label: 'Réglages', icon: <Settings size={16} />, keywords: 'options tmdb débit', run: () => setSettings(true) },
@@ -321,6 +328,20 @@ export default function App() {
                 setTrash(true)
               }}
             />
+          </Suspense>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {library && (
+          <Suspense key="library" fallback={null}>
+            <TemplateLibrary onClose={closeLibrary} />
+          </Suspense>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {editing && (
+          <Suspense key={editing} fallback={null}>
+            <TemplateEditor id={editing} onClose={closeTemplate} />
           </Suspense>
         )}
       </AnimatePresence>
