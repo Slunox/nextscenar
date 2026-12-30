@@ -8,6 +8,9 @@ import { SIZE, keyPoints, loadPrefs, loadSaid, savePrefs, saveSaid, type ReaderP
 import { useWakeLock } from '../wakeLock'
 import { Switch } from '../ui'
 
+/** haut d'une section, sous le titre collant du bloc qui la contient */
+const topOf = (el: HTMLElement) => el.offsetTop - 24 - (el.closest('.r-cluster')?.querySelector<HTMLElement>('.r-cluster-title')?.offsetHeight ?? 0)
+
 /** Lecture de la fiche pendant le tournage : rien à éditer, tout pour lire de loin */
 export function Reader({ card }: { card: Card }) {
   useWakeLock()
@@ -45,7 +48,7 @@ export function Reader({ card }: { card: Card }) {
       const el = box.querySelector<HTMLElement>(`[data-r="${to}"]`)
       if (!el) return
       jump.current = to
-      box.scrollTo({ top: el.offsetTop - 24, behavior: 'smooth' })
+      box.scrollTo({ top: topOf(el), behavior: 'smooth' })
     },
     [last, prefs.single],
   )
@@ -91,7 +94,7 @@ export function Reader({ card }: { card: Card }) {
     if (!box) return
     if (prefs.single) return void (box.scrollTop = 0)
     const el = box.querySelector<HTMLElement>(`[data-r="${curRef.current}"]`)
-    if (el) box.scrollTop = curRef.current === 0 ? 0 : el.offsetTop - 24
+    if (el) box.scrollTop = curRef.current === 0 ? 0 : topOf(el)
   }, [prefs.size, prefs.spacing, prefs.single, prefs.titles, prefs.points])
 
   const toggleSaid = useCallback(
@@ -138,7 +141,19 @@ export function Reader({ card }: { card: Card }) {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [go, cur, panel, sections, toggleSaid, prefs.titles, prefs.points])
 
-  const shown = prefs.single ? sections.slice(cur, cur + 1) : sections
+  // une section et ses sous-blocs forment un seul ensemble, sous le même titre
+  const clusters: { id: string; parts: Part[]; grouped: boolean }[] = []
+  for (const s of prefs.single ? sections.slice(cur, cur + 1) : sections) {
+    const last = clusters.at(-1)
+    if (s.groupId && last?.id === s.groupId) {
+      last.parts.push(s)
+      last.grouped = true
+    } else clusters.push({ id: s.groupId ?? s.id, parts: [s], grouped: !!s.groupId && !prefs.single })
+  }
+  const renderPart = (s: Part, inCluster: boolean) => {
+    const i = sections.indexOf(s)
+    return <ReaderSection key={s.id} section={s} index={i} prefs={prefs} inCluster={inCluster} active={i === cur} said={said.includes(s.id)} onSaid={() => toggleSaid(s, i)} />
+  }
   const keepFocus = (e: React.MouseEvent) => e.preventDefault() // un clic ne prend pas le clavier
 
   return (
@@ -197,18 +212,20 @@ export function Reader({ card }: { card: Card }) {
               <BookOpen size={28} /> Rien à lire pour l’instant : écris du texte dans une section.
             </p>
           )}
-          {shown.map((s) => {
-            const i = sections.indexOf(s)
+          {clusters.map(({ id, parts, grouped }) => {
+            if (!grouped) return renderPart(parts[0], false)
+            const owner = card.sections.find((s) => s.id === id)
             return (
-              <ReaderSection
-                key={s.id}
-                section={s}
-                index={i}
-                prefs={prefs}
-                active={i === cur}
-                said={said.includes(s.id)}
-                onSaid={() => toggleSaid(s, i)}
-              />
+              <div key={id} className="r-cluster">
+                {prefs.titles && owner && (
+                  <h2 className="r-cluster-title">
+                    {owner.title || 'Sans titre'}
+                    {owner.spoiler && <em>Spoiler</em>}
+                  </h2>
+                )}
+                {parts.filter((s) => !s.group).map((s) => renderPart(s, true))}
+                <div className="r-items">{parts.filter((s) => s.group).map((s) => renderPart(s, true))}</div>
+              </div>
             )
           })}
         </div>
@@ -293,21 +310,27 @@ export function Reader({ card }: { card: Card }) {
   )
 }
 
-function ReaderSection({ section: s, index, prefs, active, said, onSaid }: { section: Part; index: number; prefs: ReaderPrefs; active: boolean; said: boolean; onSaid: () => void }) {
+function ReaderSection({ section: s, index, prefs, inCluster, active, said, onSaid }: { section: Part; index: number; prefs: ReaderPrefs; inCluster: boolean; active: boolean; said: boolean; onSaid: () => void }) {
   const tone = prefs.tones ? s.tone : undefined
   const empty = countWords(s.content) === 0
   // le titre d'un sous-bloc est un repère à lui seul
-  const title = prefs.titles || (!!s.group && (prefs.points || empty))
+  const title = s.group ? prefs.titles || prefs.points || empty : prefs.titles && !inCluster
+  // déjà indiqué par le titre du bloc quand il est affiché
+  const spoiler = s.spoiler && !(inCluster && prefs.titles)
   return (
     <section data-r={index} className={`r-section${said ? ' said' : ''}${active ? ' cur' : ''}${tone ? ` tone-${tone}` : ''}${s.group ? ' item' : ''}`}>
-      {/* section du sous-bloc : rappelée quand rien d'autre à l'écran ne la nomme */}
-      {s.group && prefs.titles && (s.lead || prefs.single) && <p className="r-group">{s.group}</p>}
-      {(title || s.spoiler) && (
+      {/* une par une : le bloc parent n'est pas à l'écran, on le rappelle */}
+      {s.group && prefs.titles && !inCluster && (
+        <p className="r-group">
+          {s.group} <span>{s.rank}</span>
+        </p>
+      )}
+      {(title || spoiler) && (
         <h2>
           {title && (s.title || 'Sans titre')}
           {tone === 'positive' && <Smile size="1.1em" />}
           {tone === 'negative' && <Frown size="1.1em" />}
-          {s.spoiler && <em>Spoiler</em>}
+          {spoiler && <em>Spoiler</em>}
         </h2>
       )}
       {s.media && (

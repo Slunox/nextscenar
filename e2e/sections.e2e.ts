@@ -79,6 +79,18 @@ test('sous-blocs : ajout, avis hérité, plan, lecture et annulation', async ({ 
   await page.getByRole('button', { name: 'Lecture', exact: true }).click()
   await expect(page.locator('.r-section.item h2')).toHaveText(['Les visages', 'La musique'])
   await expect(page.locator('.r-section.item .r-body')).toHaveText(['Elle raconte tout.'])
+  // les sous-blocs sont dans l'ensemble titré « Points forts », annoncé une seule fois
+  const cluster = page.locator('.r-cluster')
+  await expect(cluster).toHaveCount(1)
+  await expect(cluster.locator('.r-cluster-title')).toHaveText('Points forts')
+  await expect(cluster.locator('.r-items .r-section.item')).toHaveCount(2)
+  await expect(page.locator('.r-section h2', { hasText: 'Points forts' })).toHaveCount(0)
+  // une par une : le titre du bloc est rappelé
+  await page.getByTitle('Options d’affichage').click()
+  await page.getByRole('radio', { name: 'Une par une' }).click()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.r-group')).toHaveText('Points forts 1/2')
   await page.keyboard.press('Escape')
   await page.getByTitle('Prompteur', { exact: true }).click()
   await expect(page.locator('.p-section h2')).toHaveText(['Points forts', 'Les visages', 'La musique', 'Deux'])

@@ -5,6 +5,9 @@ import type { Section, SubSection } from './types'
 export interface Part extends Section {
   /** sous-bloc : titre de la section qui le contient */
   group?: string
+  groupId?: string
+  /** place du sous-bloc dans sa section (« 2/3 ») */
+  rank?: string
   /** premier sous-bloc d'une section sans texte à elle : c'est lui qui annonce son titre */
   lead?: boolean
 }
@@ -18,7 +21,7 @@ export function readableParts(sections: Section[], withSpoilers = true): Part[] 
     if (own) out.push(s)
     // un sous-bloc réduit à son titre se lit quand même : c'est un point à évoquer
     const items = (s.items ?? []).filter((i) => i.title.trim() || countWords(i.content) > 0)
-    items.forEach((i, k) => out.push({ ...i, spoiler: s.spoiler, group: s.title || 'Sans titre', lead: !own && k === 0 }))
+    items.forEach((i, k) => out.push({ ...i, spoiler: s.spoiler, group: s.title || 'Sans titre', groupId: s.id, rank: `${k + 1}/${items.length}`, lead: !own && k === 0 }))
   }
   return out
 }
