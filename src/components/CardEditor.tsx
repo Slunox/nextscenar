@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarDays, CopyPlus, Film, Flame, History, ImagePlus, ListOrdered, MonitorPlay, PenLine, SlidersHorizontal, Plus, Star, Trash2, Tv, X } from 'lucide-react'
+import { BookOpen, CalendarDays, CopyPlus, Film, Flame, History, ImagePlus, ListOrdered, MonitorPlay, PenLine, SlidersHorizontal, Plus, Star, Trash2, Tv, X } from 'lucide-react'
 import type { Card, MediaInfo } from '../types'
 import { CATEGORIES, STATUSES, getCategory, getStatus } from '../templates'
 import { useIsMobile } from '../useMobile'
@@ -61,7 +61,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !pick && !useStore.getState().prompterCardId) close()
+      if (e.key === 'Escape' && !pick && !useStore.getState().prompterCardId && !useStore.getState().readerCardId) close()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -208,6 +208,9 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
               </button>
               <button className="btn ghost sm danger" onClick={del} title="Supprimer la fiche">
                 <Trash2 size={14} />
+              </button>
+              <button className="btn sm" onClick={() => useStore.getState().setReader(card.id)} title="Lire la fiche pendant le tournage">
+                <BookOpen size={15} /> <span className="lbl">Lecture</span>
               </button>
               <button className="btn primary sm" onClick={() => setPrompter(card.id)} title="Prompteur">
                 <MonitorPlay size={15} /> <span className="lbl">Prompteur</span>

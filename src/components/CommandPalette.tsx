@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion } from 'motion/react'
-import { CornerDownLeft, FileText, MonitorPlay, Search } from 'lucide-react'
+import { BookOpen, CornerDownLeft, FileText, MonitorPlay, Search } from 'lucide-react'
 import { useStore } from '../store'
 import { getCategory, getStatus } from '../templates'
 
@@ -38,6 +38,7 @@ export function CommandPalette({ actions, onClose }: { actions: Command[]; onClo
       return [
         { id: `open-${c.id}`, label: c.title, hint: where, icon: <FileText size={16} />, keywords: `${c.tags.join(' ')} ${c.media?.title ?? ''}`, run: () => st.setOpenCard(c.id) },
         { id: `prompt-${c.id}`, label: `Prompteur : ${c.title}`, hint: 'Lancer la lecture', icon: <MonitorPlay size={16} />, keywords: 'prompteur lire tourner', run: () => st.setPrompter(c.id) },
+        { id: `read-${c.id}`, label: `Lecture : ${c.title}`, hint: 'Lire la fiche', icon: <BookOpen size={16} />, keywords: 'lecture lire tourner visualiser', run: () => st.setReader(c.id) },
       ]
     })
     return [...actions, ...fromCards]
@@ -46,7 +47,7 @@ export function CommandPalette({ actions, onClose }: { actions: Command[]; onClo
   const results = useMemo(() => {
     const words = norm(q).split(/\s+/).filter(Boolean)
     // sans recherche : les actions puis les fiches récentes (sans les doublons « Prompteur »)
-    if (!words.length) return commands.filter((c) => !c.id.startsWith('prompt-')).slice(0, 12)
+    if (!words.length) return commands.filter((c) => !/^(prompt|read)-/.test(c.id)).slice(0, 12)
     return commands.filter((c) => {
       const hay = norm(`${c.label} ${c.hint ?? ''} ${c.keywords ?? ''}`)
       return words.every((w) => hay.includes(w))

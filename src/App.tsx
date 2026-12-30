@@ -25,9 +25,11 @@ import { useToday } from './clock'
 // écrans lourds chargés à la demande (l'éditeur embarque TipTap) : le tableau s'affiche plus vite
 const loadEditor = () => import('./components/CardEditor')
 const loadCalendar = () => import('./components/CalendarView')
+const loadReader = () => import('./components/Reader')
 const loadPrompter = () => import('./components/Prompter')
 const CardEditor = lazy(() => loadEditor().then((m) => ({ default: m.CardEditor })))
 const CalendarView = lazy(() => loadCalendar().then((m) => ({ default: m.CalendarView })))
+const Reader = lazy(() => loadReader().then((m) => ({ default: m.Reader })))
 const Prompter = lazy(() => loadPrompter().then((m) => ({ default: m.Prompter })))
 const StatsDialog = lazy(() => import('./components/StatsDialog'))
 const TrashDialog = lazy(() => import('./components/TrashDialog'))
@@ -40,6 +42,7 @@ function preloadScreens() {
     void loadEditor()
     void loadCalendar()
     void loadPrompter()
+    void loadReader()
   })
 }
 
@@ -49,6 +52,7 @@ export default function App() {
   const wpm = useStore((s) => s.settings.wpm)
   const openId = useStore((s) => s.openCardId)
   const prompterId = useStore((s) => s.prompterCardId)
+  const readerId = useStore((s) => s.readerCardId)
   const [query, setQuery] = useState('')
   const [cat, setCat] = useState<string | null>(null)
   const tag = useTagFilter((s) => s.tag)
@@ -88,24 +92,25 @@ export default function App() {
 
   const openCard = cards.find((c) => c.id === openId)
   const prompterCard = cards.find((c) => c.id === prompterId)
+  const readerCard = cards.find((c) => c.id === readerId)
 
   // Ctrl + K : palette de commandes, même en pleine écriture
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && !gate && !prompterId) {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && !gate && !prompterId && !readerId) {
         e.preventDefault()
         setPalette((p) => (p ? 0 : Date.now()))
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [gate, prompterId])
+  }, [gate, prompterId, readerId])
 
   // raccourcis globaux
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable=true]')
-      if (typing || gate || openId || prompterId || newIn || settings || stats || trash || !!palette) return
+      if (typing || gate || openId || prompterId || readerId || newIn || settings || stats || trash || !!palette) return
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault()
         setNewIn('idea')
@@ -117,7 +122,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openId, prompterId, newIn, settings, stats, trash, gate, palette])
+  }, [openId, prompterId, readerId, newIn, settings, stats, trash, gate, palette])
 
   const themeNow = resolveTheme(themePref)
   const actions = useMemo<Command[]>(
@@ -317,6 +322,13 @@ export default function App() {
         {trash && (
           <Suspense key="trash" fallback={null}>
             <TrashDialog onClose={() => setTrash(false)} />
+          </Suspense>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {readerCard && (
+          <Suspense key={`reader-${readerCard.id}`} fallback={null}>
+            <Reader card={readerCard} />
           </Suspense>
         )}
       </AnimatePresence>

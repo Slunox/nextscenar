@@ -164,7 +164,7 @@ export async function signOut() {
   // on ne laisse pas les fiches d'un compte dans le navigateur après déconnexion
   localStorage.removeItem(OWNER_KEY)
   forgetProfile()
-  useStore.setState({ cards: [], openCardId: null, prompterCardId: null })
+  useStore.setState({ cards: [], openCardId: null, prompterCardId: null, readerCardId: null })
 }
 
 /* ---------------- Synchro ---------------- */
@@ -336,6 +336,7 @@ function applyRemoteCards(docs: (Card & { rank?: number })[]) {
   useStore.setState((s) => ({
     cards: merged,
     openCardId: s.openCardId && merged.some((c) => c.id === s.openCardId) ? s.openCardId : null,
+    readerCardId: s.readerCardId && merged.some((c) => c.id === s.readerCardId) ? s.readerCardId : null,
     prompterCardId: s.prompterCardId && merged.some((c) => c.id === s.prompterCardId) ? s.prompterCardId : null,
   }))
   applying = false

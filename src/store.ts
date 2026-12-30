@@ -29,6 +29,8 @@ interface State {
   settings: Settings
   openCardId: string | null
   prompterCardId: string | null
+  /** fiche ouverte en mode lecture */
+  readerCardId: string | null
   createCard: (categoryId: string, media?: MediaInfo, title?: string) => string
   updateCard: (id: string, patch: Partial<Card>) => void
   deleteCard: (id: string) => void
@@ -42,6 +44,7 @@ interface State {
   reorderSections: (cardId: string, from: number, to: number) => void
   setOpenCard: (id: string | null) => void
   setPrompter: (id: string | null) => void
+  setReader: (id: string | null) => void
   updateSettings: (patch: Partial<Settings>) => void
   importCards: (cards: Card[], replace: boolean) => void
 }
@@ -62,6 +65,7 @@ export const useStore = create<State>()(
       cards: [],
       openCardId: null,
       prompterCardId: null,
+      readerCardId: null,
       settings: {
         tmdbKey: '',
         language: 'fr-FR',
@@ -208,6 +212,8 @@ export const useStore = create<State>()(
 
       setOpenCard: (id) => set({ openCardId: id }),
       setPrompter: (id) => set({ prompterCardId: id }),
+
+      setReader: (id) => set({ readerCardId: id }),
       updateSettings: (patch) => set((st) => ({ settings: { ...st.settings, ...patch } })),
       importCards: (incoming, replace) =>
         set((st) => {

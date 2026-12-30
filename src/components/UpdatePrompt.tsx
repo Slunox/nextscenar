@@ -28,7 +28,7 @@ export function UpdatePrompt() {
     },
   })
 
-  const busy = useStore((s) => !!s.openCardId || !!s.prompterCardId)
+  const busy = useStore((s) => !!s.openCardId || !!s.prompterCardId || !!s.readerCardId)
   useEffect(() => {
     if (!needRefresh) return
     const apply = () => void updateServiceWorker(true)
