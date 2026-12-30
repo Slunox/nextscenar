@@ -178,8 +178,15 @@ export function listTemplates(saved: SavedTemplates, prefs: TemplatePrefs): Temp
     const i = prefs.order.indexOf(id)
     return i < 0 ? prefs.order.length + ids.indexOf(id) : i
   }
-  return ids.flatMap((id) => findTemplate(id, saved) ?? []).sort((a, b) => place(a.id) - place(b.id))
+  return ids
+    .filter((id) => !prefs.removed?.includes(id))
+    .flatMap((id) => findTemplate(id, saved) ?? [])
+    .sort((a, b) => place(a.id) - place(b.id))
 }
+
+/** Modèles d'origine supprimés, dans leur dernière version */
+export const removedTemplates = (saved: SavedTemplates, prefs: TemplatePrefs): Template[] =>
+  BUILTINS.filter((t) => prefs.removed?.includes(t.id)).map((t) => findTemplate(t.id, saved) ?? t)
 
 /** Deux appareils : pour chaque modèle, la version la plus récente gagne ; `newer` : à envoyer au serveur */
 export function mergeTemplates(local: SavedTemplates, remote: SavedTemplates): { merged: SavedTemplates; newer: string[] } {

@@ -176,6 +176,37 @@ test('bibliothèque : créer, dupliquer, masquer, supprimer, revenir à l’orig
   await expect(news).toContainText('Masqué')
 })
 
+test('supprimer un modèle d’origine, annuler, puis tout supprimer et remettre', async ({ page }) => {
+  await seed(page, [card])
+  await openLibrary(page)
+  const tiles = page.locator('.tpl-tile')
+  const gone = page.locator('.tpl-removed')
+  const news = tiles.filter({ hasText: 'Une annonce, un trailer' })
+  await news.getByTitle('Supprimer le modèle').click()
+  await expect(tiles).toHaveCount(6)
+  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await expect(tiles).toHaveCount(7)
+  await expect(gone).toHaveCount(0)
+
+  for (let left = 6; left >= 0; left--) {
+    await tiles.first().getByTitle('Supprimer le modèle').click()
+    await expect(tiles).toHaveCount(left)
+  }
+  // plus rien à proposer, même après rechargement
+  await page.reload()
+  await page.locator('.kcard').first().waitFor()
+  await page.keyboard.press('n')
+  await expect(page.locator('.modal')).toContainText('Aucun modèle à proposer')
+  await expect(page.locator('.cat-tile')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Gérer mes modèles' }).click()
+
+  await gone.getByRole('button', { name: /Actu/ }).click()
+  await expect(tiles).toHaveCount(1)
+  await gone.getByRole('button', { name: 'Tout remettre' }).click()
+  await expect(tiles).toHaveCount(7)
+  await expect(gone).toHaveCount(0)
+})
+
 const newCard = async (page: Page, name: string) => {
   await page.keyboard.press('Control+k')
   await page.keyboard.type('nouvelle fiche')

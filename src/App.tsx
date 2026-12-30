@@ -18,10 +18,10 @@ import { useTagFilter } from './tagUtils'
 import { TagFilter } from './components/TagFilter'
 import { STATUSES } from './templates'
 import { lazyScreen } from './lazyScreen'
-import { openLibrary, useLibrary, useTemplates } from './library'
+import { openLibrary, useLibrary, useRemovedTemplates, useTemplates } from './library'
 import { cardWords, formatDuration, useStore } from './store'
 import { Toasts } from './ui'
-import type { StatusId } from './types'
+import type { StatusId, Template } from './types'
 import { useToday } from './clock'
 
 // écrans lourds chargés à la demande (l'éditeur embarque TipTap) : le tableau s'affiche plus vite
@@ -91,10 +91,12 @@ export default function App() {
   // les cartes affichent l'extrait trouvé
   useEffect(() => useSearch.setState({ words }), [words])
 
-  // un modèle masqué garde son filtre tant que des fiches l'utilisent
+  // un modèle masqué ou supprimé garde son filtre tant que des fiches l'utilisent
   const templates = useTemplates()
   const hidden = useStore((s) => s.templatePrefs.hidden)
-  const chips = templates.filter((t) => !hidden.includes(t.id) || cards.some((c) => c.categoryId === t.id))
+  const removed = useRemovedTemplates()
+  const used = (t: Template) => cards.some((c) => c.categoryId === t.id)
+  const chips = [...templates.filter((t) => !hidden.includes(t.id) || used(t)), ...removed.filter(used)]
 
   const openCard = cards.find((c) => c.id === openId)
   const prompterCard = cards.find((c) => c.id === prompterId)

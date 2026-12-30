@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { mergeCards } from './merge'
 import { lookOf } from './library'
 import { useStore } from './store'
-import { BUILTINS, NO_PREFS, findTemplate, listTemplates, mergeTemplates } from './templates'
+import { BUILTINS, NO_PREFS, findTemplate, listTemplates, mergeTemplates, removedTemplates } from './templates'
 import type { Template, TemplateVar } from './types'
 import { adjustCard, buildSections, buildTitle, checkVar, defaultValues, expand, fillHtml, fillTitle, missingAnswers, removeVar, saveVar, varUses } from './variables'
 
@@ -137,6 +137,14 @@ describe('bibliothèque', () => {
     const saved = { moi: { ...top, id: 'moi', updatedAt: 1 } }
     expect(listTemplates(saved, NO_PREFS).at(-1)!.id).toBe('moi')
     expect(listTemplates(saved, { ...NO_PREFS, order: ['free', 'moi'] }).slice(0, 2).map((t) => t.id)).toEqual(['free', 'moi'])
+  })
+  it('modèle d’origine supprimé : absent de la liste, mais gardé dans sa dernière version', () => {
+    st().saveTemplate({ ...top, label: 'Classement' })
+    st().createCard('top5')
+    st().setTemplatePrefs({ removed: ['top5'] })
+    expect(listTemplates(st().templates, st().templatePrefs)).toHaveLength(BUILTINS.length - 1)
+    expect(removedTemplates(st().templates, st().templatePrefs).map((t) => t.label)).toEqual(['Classement'])
+    expect(lookOf(st().cards[0], st().templates).label).toBe('Classement')
   })
   it('un modèle supprimé laisse son nom et sa couleur à ses fiches', () => {
     st().saveTemplate({ ...top, id: 'moi', label: 'Le duel', color: '#123456' })

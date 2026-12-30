@@ -73,7 +73,7 @@ export function NewCardDialog({
                   </motion.button>
                 ))}
               </div>
-              {!templates.length && <p className="hint">Tous tes modèles sont masqués.</p>}
+              {!templates.length && <p className="hint">Aucun modèle à proposer : ils sont tous masqués ou supprimés. Tu peux en créer un ou les remettre dans « Gérer mes modèles ».</p>}
               <div className="nc-foot">
                 <button
                   className="btn"

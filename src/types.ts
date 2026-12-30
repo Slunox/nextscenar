@@ -190,5 +190,7 @@ export type SavedTemplate = Template | GoneTemplate
 export interface TemplatePrefs {
   order: string[]
   hidden: string[]
+  /** modèles d'origine supprimés : on peut les remettre */
+  removed?: string[]
   updatedAt: number
 }

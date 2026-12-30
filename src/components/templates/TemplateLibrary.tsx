@@ -10,7 +10,7 @@ import { uid } from '../../uid'
 import { toast } from '../../notify'
 import { TEMPLATE_COLORS, isBuiltin } from '../../templates'
 import { addTemplate, type NewTemplate } from '../../addTemplate'
-import { cardLook, editTemplate, useTemplates } from '../../library'
+import { cardLook, editTemplate, useRemovedTemplates, useTemplates } from '../../library'
 import { downloadTemplate, readTemplateFile } from '../../templateFile'
 import { SaveAsTemplate } from './SaveAsTemplate'
 import { Modal } from '../../ui'
@@ -32,6 +32,7 @@ const copyOf = ({ id: _id, updatedAt: _at, ...t }: Template) => (void _id, void 
 /** Bibliothèque de modèles : ouvrir, créer, ranger, masquer */
 export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
   const templates = useTemplates()
+  const removed = useRemovedTemplates()
   const saved = useStore((s) => s.templates)
   const hidden = useStore((s) => s.templatePrefs.hidden)
   const setPrefs = useStore((s) => s.setTemplatePrefs)
@@ -58,6 +59,21 @@ export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
     setPrefs({ order: ids.toSpliced(from, 1).toSpliced(ids.indexOf(over.id as string), 0, ids[from]) })
   }
 
+  /** remet des modèles d'origine, proposés à la création même s'ils étaient masqués */
+  const restore = (ids: string[]) => {
+    const { removed = [], hidden } = useStore.getState().templatePrefs
+    setPrefs({ removed: removed.filter((x) => !ids.includes(x)), hidden: hidden.filter((x) => !ids.includes(x)) })
+  }
+  const remove = (t: Template) => {
+    if (!isBuiltin(t.id)) return drop(t)
+    setPrefs({ removed: [...(useStore.getState().templatePrefs.removed ?? []), t.id] })
+    toast(<>Modèle « {t.label} » supprimé</>, {
+      label: 'Annuler',
+      run: () => setPrefs({ removed: useStore.getState().templatePrefs.removed?.filter((x) => x !== t.id) }),
+    }, 6000)
+  }
+
+  /** efface un modèle créé, ou les changements faits à un modèle d'origine */
   const drop = (t: Template) => {
     const st = useStore.getState()
     const prefs = st.templatePrefs
@@ -113,7 +129,7 @@ export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
           <>
             <div className="tpl-starts">
               <Start Icon={FilePlus} label="Partir de zéro" hint="Une page blanche" onClick={() => addTemplate(blank(templates.length))} />
-              <Start Icon={CopyPlus} label="Depuis un modèle" hint="Copier puis adapter" onClick={() => setPick('template')} />
+              {templates.length > 0 && <Start Icon={CopyPlus} label="Depuis un modèle" hint="Copier puis adapter" onClick={() => setPick('template')} />}
               {cards.length > 0 && <Start Icon={FileText} label="Depuis une fiche" hint="Reprendre ses blocs" onClick={() => setPick('card')} />}
               <Start Icon={Upload} label="Importer un fichier" hint="Un modèle reçu" onClick={() => file.current?.click()} />
               <input
@@ -140,12 +156,30 @@ export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
                       state={!isBuiltin(t.id) ? 'mine' : saved[t.id] && !('gone' in saved[t.id]) ? 'edited' : 'original'}
                       onHide={() => setPrefs({ hidden: hidden.includes(t.id) ? hidden.filter((x) => x !== t.id) : [...hidden, t.id] })}
                       onCopy={() => addTemplate(copyOf(t))}
-                      onDrop={() => drop(t)}
+                      onReset={() => drop(t)}
+                      onRemove={() => remove(t)}
                     />
                   ))}
                 </div>
               </SortableContext>
             </DndContext>
+            {removed.length > 0 && (
+              <section className="tpl-removed" aria-label="Modèles d’origine supprimés">
+                <span className="hint">Modèles d’origine supprimés. Clique pour les remettre :</span>
+                <div>
+                  {removed.map((t) => (
+                    <button key={t.id} className="btn sm" title="Remettre ce modèle" onClick={() => restore([t.id])}>
+                      <RotateCcw size={13} /> {t.emoji} {t.label}
+                    </button>
+                  ))}
+                  {removed.length > 1 && (
+                    <button className="btn ghost sm" onClick={() => restore(removed.map((t) => t.id))}>
+                      Tout remettre
+                    </button>
+                  )}
+                </div>
+              </section>
+            )}
           </>
         )}
       </div>
@@ -180,7 +214,7 @@ function Start({ Icon, label, hint, onClick }: { Icon: typeof FilePlus; label: s
 
 const STATE = { mine: 'Créé par toi', edited: 'Modifié', original: 'D’origine' } as const
 
-function Tile({ t, hidden, state, onHide, onCopy, onDrop }: { t: Template; hidden: boolean; state: keyof typeof STATE; onHide: () => void; onCopy: () => void; onDrop: () => void }) {
+function Tile({ t, hidden, state, onHide, onCopy, onReset, onRemove }: { t: Template; hidden: boolean; state: keyof typeof STATE; onHide: () => void; onCopy: () => void; onReset: () => void; onRemove: () => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: t.id })
   return (
     <article ref={setNodeRef} className={`tpl-tile${hidden ? ' off' : ''}${isDragging ? ' dragging' : ''}`} style={{ ['--c' as string]: t.color, transform: CSS.Translate.toString(transform), transition }}>
@@ -214,15 +248,13 @@ function Tile({ t, hidden, state, onHide, onCopy, onDrop }: { t: Template; hidde
           <Download size={14} />
         </button>
         {state === 'edited' && (
-          <button className="btn ghost sm icon" title="Revenir à l’original" onClick={onDrop}>
+          <button className="btn ghost sm icon" title="Revenir à l’original" onClick={onReset}>
             <RotateCcw size={14} />
           </button>
         )}
-        {state === 'mine' && (
-          <button className="btn ghost sm icon danger" title="Supprimer le modèle" onClick={onDrop}>
-            <Trash2 size={14} />
-          </button>
-        )}
+        <button className="btn ghost sm icon danger" title="Supprimer le modèle" onClick={onRemove}>
+          <Trash2 size={14} />
+        </button>
       </div>
     </article>
   )

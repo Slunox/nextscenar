@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { useStore } from './store'
-import { FREE, findTemplate, listTemplates, type SavedTemplates } from './templates'
+import { FREE, findTemplate, listTemplates, removedTemplates, type SavedTemplates } from './templates'
 import type { Card, Template, TemplateLook } from './types'
 
 /** Fenêtres de la bibliothèque : ouvertes depuis la création, la fiche, les réglages ou la palette */
@@ -14,6 +14,11 @@ export function useTemplates(): Template[] {
   const saved = useStore((s) => s.templates)
   const prefs = useStore((s) => s.templatePrefs)
   return useMemo(() => listTemplates(saved, prefs), [saved, prefs])
+}
+export function useRemovedTemplates(): Template[] {
+  const saved = useStore((s) => s.templates)
+  const prefs = useStore((s) => s.templatePrefs)
+  return useMemo(() => removedTemplates(saved, prefs), [saved, prefs])
 }
 export function useVisibleTemplates(): Template[] {
   const all = useTemplates()
