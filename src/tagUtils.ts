@@ -1,3 +1,4 @@
+import { resumed } from './smoothReload'
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { useStore } from './store'
@@ -29,6 +30,6 @@ export function useAllTags() {
 
 /** Filtre par tag actif (partagé entre les cartes, le calendrier et la barre de filtres) */
 export const useTagFilter = create<{ tag: string | null; setTag: (t: string | null) => void }>((set) => ({
-  tag: null,
+  tag: resumed?.tag ?? null,
   setTag: (tag) => set({ tag }),
 }))

@@ -6,6 +6,7 @@ import { Board } from './components/Board'
 import { NewCardDialog } from './components/NewCardDialog'
 import { AccountMenu, AuthScreen } from './components/Account'
 import { UpdatePrompt } from './components/UpdatePrompt'
+import { resumed, view as shownView } from './smoothReload'
 import { exportBackup } from './backup'
 import { startReminders } from './reminders'
 import { matches, terms, useSearch } from './search'
@@ -53,8 +54,8 @@ export default function App() {
   const openId = useStore((s) => s.openCardId)
   const prompterId = useStore((s) => s.prompterCardId)
   const readerId = useStore((s) => s.readerCardId)
-  const [query, setQuery] = useState('')
-  const [picked, setCat] = useState<string | null>(null)
+  const [query, setQuery] = useState(resumed?.query ?? '')
+  const [picked, setCat] = useState<string | null>(resumed?.cat ?? null)
   // plus aucune fiche de ce modèle : le filtre s'enlève
   const cat = cards.some((c) => c.categoryId === picked) ? picked : null
   const tag = useTagFilter((s) => s.tag)
@@ -83,6 +84,9 @@ export default function App() {
     const r = setTimeout(startReminders, 2500)
     return () => clearTimeout(r)
   }, [gate])
+
+  // retrouvés après une mise à jour de l'appli
+  useEffect(() => void Object.assign(shownView, { query, cat, tag }), [query, cat, tag])
 
   // la saisie reste fluide : la liste suit juste après, en tâche de fond
   const deferredQuery = useDeferredValue(query)

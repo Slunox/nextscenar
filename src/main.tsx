@@ -15,17 +15,19 @@ import './templates.css'
 import App from './App.tsx'
 import { startCloud } from './cloud'
 import { startHistory } from './history'
+import { firstRender } from './smoothReload'
 import { applySavedTheme } from './theme'
 
 applySavedTheme()
 startCloud()
 startHistory()
 
-createRoot(document.getElementById('root')!).render(
+const root = createRoot(document.getElementById('root')!)
+firstRender(() => root.render(
   <StrictMode>
     {/* « Réduire les animations » du système : les animations deviennent de simples fondus */}
     <MotionConfig reducedMotion="user">
       <App />
     </MotionConfig>
   </StrictMode>,
-)
+))

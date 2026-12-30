@@ -2,16 +2,21 @@ import { AnimatePresence, motion } from 'motion/react'
 import { RefreshCw, X } from 'lucide-react'
 import { useEffect } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { smoothReload } from '../smoothReload'
 import { useStore } from '../store'
 
-/** dans les premières secondes, rien n'est encore en cours : la mise à jour passe sans prévenir */
+/** dans les premières secondes, si rien n'a été touché, la mise à jour passe sans prévenir */
 const bootedAt = Date.now()
 const BOOT_MS = 15_000
+let touched = false
+for (const e of ['pointerdown', 'keydown'] as const) window.addEventListener(e, () => (touched = true), { capture: true, once: true })
+/** une fenêtre ouverte (nouvelle fiche, modèle…) serait perdue */
+const windowOpen = () => !!document.querySelector('.scrim, .tpl-editor')
 
 /**
  * Service worker de l'appli hors ligne.
  * Une nouvelle version s'installe d'elle-même quand ça ne dérange personne : à l'ouverture de
- * l'appli, ou quand elle passe en arrière-plan sans fiche ni prompteur ouvert. Sinon (en pleine
+ * l'appli, ou quand elle passe en arrière-plan sans fiche, fenêtre ni prompteur ouvert. Sinon (en pleine
  * écriture, prompteur lancé), on le signale au lieu de couper la personne.
  */
 export function UpdatePrompt() {
@@ -19,6 +24,7 @@ export function UpdatePrompt() {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
+    onNeedReload: smoothReload,
     onRegisteredSW(_url, reg) {
       // on vérifie les mises à jour toutes les heures, et à chaque retour sur l'onglet
       if (!reg) return
@@ -32,8 +38,8 @@ export function UpdatePrompt() {
   useEffect(() => {
     if (!needRefresh) return
     const apply = () => void updateServiceWorker(true)
-    if (!busy && Date.now() - bootedAt < BOOT_MS) return apply()
-    const onHide = () => document.visibilityState === 'hidden' && !busy && apply()
+    if (!busy && !touched && Date.now() - bootedAt < BOOT_MS) return apply()
+    const onHide = () => document.visibilityState === 'hidden' && !busy && !windowOpen() && apply()
     document.addEventListener('visibilitychange', onHide)
     return () => document.removeEventListener('visibilitychange', onHide)
   }, [needRefresh, busy, updateServiceWorker])

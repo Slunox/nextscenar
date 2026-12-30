@@ -95,6 +95,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
+/* mise à jour de l'appli : l'ancienne page fond dans la nouvelle (src/smoothReload.ts) */
+@view-transition { navigation: auto; }
 body {
   margin: 0;
   font-family: var(--font);
