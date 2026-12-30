@@ -95,7 +95,11 @@ function mergeSection(b: Section | undefined, l: Section, r: Section, tie: 'loca
   }
   if (!merged.tone) delete merged.tone
   // sous-blocs : fusionnés un par un, comme les sections
-  const items = mergeList(base.items ?? [], l.items ?? [], r.items ?? [], (x, a, c) => mergeSection(x, a, c, tie, at))
+  const items = mergeList(base.items ?? [], l.items ?? [], r.items ?? [], (x, a, c) => {
+    // même règle que pour une section, dont le sous-bloc n'a que le texte
+    const { id, content, conflict } = mergeSection(x as Section | undefined, a as Section, c as Section, tie, at)
+    return conflict ? { id, content, conflict } : { id, content }
+  })
   if (items.length) merged.items = items
   else delete merged.items
   // un conflit déjà signalé d'un côté reste signalé tant que personne ne l'a réglé

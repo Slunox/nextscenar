@@ -5,7 +5,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { Frown, GripVertical, Plus, Smile } from 'lucide-react'
 import type { Card, Section, Tone } from '../../types'
 import { ToneGauge } from './ToneGauge'
-import { cardWords, sectionWords, formatDuration, useStore } from '../../store'
+import { cardWords, sectionWords, formatDuration, stripHtml, useStore } from '../../store'
 
 const ToneMark = ({ tone }: { tone?: Tone }) =>
   tone === 'positive' ? <Smile size={13} className="tone-pos" aria-label="Positif" /> : tone === 'negative' ? <Frown size={13} className="tone-neg" aria-label="Négatif" /> : null
@@ -35,16 +35,24 @@ function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: bo
         <span className="t" style={s.spoiler ? { color: 'var(--red)' } : undefined}>
           {i + 1}. {s.title || 'Sans titre'}
         </span>
-        {/* avec des sous-blocs, ce sont eux qui portent l'avis */}
-        {!s.items?.length && <ToneMark tone={s.tone} />}
+        <ToneMark tone={s.tone} />
         <span className="w">{w || ''}</span>
       </button>
-      {s.items?.map((i) => (
-        <button key={i.id} className="outline-sub" onClick={() => onGo(i.id)}>
-          <span className="t">{i.title || 'Sans titre'}</span>
-          <ToneMark tone={i.tone} />
-        </button>
-      ))}
+      {!!s.items?.length && (
+        <div className={`outline-tree${s.tone ? ` tone-${s.tone}` : ''}`}>
+          {s.items.map((item, k) => {
+            const text = stripHtml(item.content).replace(/\s+/g, ' ').trim()
+            return (
+              <button key={item.id} className="outline-sub" title={text || undefined} onClick={() => onGo(item.id)}>
+                <b>
+                  {i + 1}.{k + 1}
+                </b>
+                <span className={`t${text ? '' : ' void'}`}>{text || 'Vide'}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }

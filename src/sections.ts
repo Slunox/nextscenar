@@ -1,30 +1,35 @@
 import { countWords } from './store'
-import type { Section, SubSection } from './types'
+import type { Section } from './types'
 
 /** Section ou sous-bloc prêt à être lu, dans l'ordre du script */
 export interface Part extends Section {
-  /** sous-bloc : titre de la section qui le contient */
+  /** sous-bloc : section qui le contient */
   group?: string
   groupId?: string
-  /** place du sous-bloc dans sa section (« 2/3 ») */
-  rank?: string
   /** premier sous-bloc d'une section sans texte à elle : c'est lui qui annonce son titre */
   lead?: boolean
+  /** place du sous-bloc dans sa section, à partir de 1 */
+  rank?: number
 }
 
-/** Script à plat pour lire (lecture, prompteur) : chaque section puis ses sous-blocs, sans ce qui est vide */
+/**
+ * Script à plat pour lire (lecture, prompteur) : chaque section puis ses sous-blocs, sans ce qui est vide.
+ * Un sous-bloc n'a pas de titre à lui : il porte celui de la section et sa place (« Points forts 2/3 »).
+ */
 export function readableParts(sections: Section[], withSpoilers = true): Part[] {
   const out: Part[] = []
   for (const s of sections) {
     if (s.spoiler && !withSpoilers) continue
     const own = countWords(s.content) > 0 || !!s.media
     if (own) out.push(s)
-    // un sous-bloc réduit à son titre se lit quand même : c'est un point à évoquer
-    const items = (s.items ?? []).filter((i) => i.title.trim() || countWords(i.content) > 0)
-    items.forEach((i, k) => out.push({ ...i, spoiler: s.spoiler, group: s.title || 'Sans titre', groupId: s.id, rank: `${k + 1}/${items.length}`, lead: !own && k === 0 }))
+    const items = (s.items ?? []).filter((i) => countWords(i.content) > 0)
+    const group = s.title || 'Sans titre'
+    items.forEach((i, k) =>
+      out.push({ id: i.id, content: i.content, title: `${group} ${k + 1}/${items.length}`, spoiler: s.spoiler, tone: s.tone, group, groupId: s.id, lead: !own && k === 0, rank: k + 1 }),
+    )
   }
   return out
 }
 
-/** Titres et textes d'une section et de ses sous-blocs */
-export const textParts = (sections: Section[]): SubSection[] => sections.flatMap((s) => [s, ...(s.items ?? [])])
+/** Textes d'une section et de ses sous-blocs, avec le titre de la section */
+export const textParts = (sections: Section[]) => sections.flatMap((s) => [s, ...(s.items ?? [])].map((x) => ({ title: s.title, content: x.content, conflict: x.conflict })))

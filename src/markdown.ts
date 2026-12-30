@@ -8,7 +8,8 @@ export function scriptMarkdown(card: Card) {
   if (m) lines.push(`> ${m.title}${m.year ? ` (${m.year})` : ''}${m.overview ? ` — ${m.overview}` : ''}`, '')
   card.sections.forEach((s) => {
     lines.push(`## ${s.title}${s.spoiler ? ' ⚠️ SPOILER' : ''}`, '', stripHtml(s.content).trim(), '')
-    s.items?.forEach((i) => lines.push(`### ${i.title}`, '', stripHtml(i.content).trim(), ''))
+    s.items?.forEach((i) => lines.push(`- ${stripHtml(i.content).trim().replace(/\n+/g, '\n  ')}`))
+    if (s.items?.length) lines.push('')
   })
   return lines.join('\n')
 }

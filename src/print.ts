@@ -45,9 +45,9 @@ export function printScript(card: Card, wpm: number) {
     body.innerHTML = s.content
     sec.append(body)
     s.items?.forEach((i) => {
-      const sub = el('div', undefined, 'print-body')
+      const sub = el('div', undefined, 'print-body print-sub')
       sub.innerHTML = i.content
-      sec.append(el('h3', i.title), sub)
+      sec.append(sub)
     })
     root.append(sec)
     t += (n / wpm) * 60

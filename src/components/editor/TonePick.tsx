@@ -6,8 +6,8 @@ import { TONES } from '../../tone'
 
 const toneIcon = (t?: Tone) => (t === 'positive' ? <Smile size={16} /> : t === 'negative' ? <Frown size={16} /> : <Meh size={16} />)
 
-/** Bouton d'avis : ouvre le choix positif / neutre / négatif (vers la gauche avec « left ») */
-export function TonePick({ tone, onChange, left }: { tone?: Tone; onChange: (t: Tone | undefined) => void; left?: boolean }) {
+/** Bouton d'avis : ouvre le choix positif / neutre / négatif */
+export function TonePick({ tone, onChange }: { tone?: Tone; onChange: (t: Tone | undefined) => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const label = TONES.find((t) => t.id === tone)?.label ?? 'Neutre'
@@ -31,7 +31,7 @@ export function TonePick({ tone, onChange, left }: { tone?: Tone; onChange: (t: 
   }, [open])
 
   return (
-    <div className={`tone-pick${left ? ' left' : ''}`} ref={box}>
+    <div className="tone-pick" ref={box}>
       <button className={`rail-btn tone-${tone ?? 'neutral'}`} title={`Avis : ${label}`} aria-expanded={open} onClick={() => setOpen(!open)}>
         <motion.span key={tone ?? 'neutral'} initial={{ scale: 0.3, rotate: -50 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 480, damping: 16 }}>
           {toneIcon(tone)}
@@ -43,9 +43,9 @@ export function TonePick({ tone, onChange, left }: { tone?: Tone; onChange: (t: 
             className="tone-menu"
             role="group"
             aria-label="Avis"
-            initial={{ opacity: 0, scale: 0.7, x: left ? 10 : -10 }}
+            initial={{ opacity: 0, scale: 0.7, x: -10 }}
             animate={{ opacity: 1, scale: 1, x: 0 }}
-            exit={{ opacity: 0, scale: 0.8, x: left ? 8 : -8 }}
+            exit={{ opacity: 0, scale: 0.8, x: -8 }}
             transition={{ type: 'spring', stiffness: 480, damping: 28 }}
           >
             {TONES.map((t) => (

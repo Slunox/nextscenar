@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, CalendarDays, CopyPlus, Film, Flame, History, ImagePlus, ListOrdered, MonitorPlay, PenLine, SlidersHorizontal, Plus, Star, Trash2, Tv, X } from 'lucide-react'
+import { BookOpen, CalendarDays, CopyPlus, Film, Flame, History, ImagePlus, ListOrdered, MonitorPlay, PanelRightClose, PanelRightOpen, PenLine, SlidersHorizontal, Plus, Star, Trash2, Tv, X } from 'lucide-react'
 import type { Card, MediaInfo } from '../types'
 import { CATEGORIES, STATUSES, getCategory, getStatus } from '../templates'
 import { useIsMobile } from '../useMobile'
@@ -58,6 +58,12 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
     if (grid.current) grid.current.scrollTop = scrollPos.current[tab] ?? 0
   }, [tab])
   const status = getStatus(card.status)
+  // panneau de droite replié : propre à cet appareil (sur téléphone, c'est l'onglet Détails)
+  const [sideShut, setSideShut] = useState(() => localStorage.getItem('nextscenar-side') === 'shut')
+  const toggleSide = () => {
+    localStorage.setItem('nextscenar-side', sideShut ? 'open' : 'shut')
+    setSideShut(!sideShut)
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -116,7 +122,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
     }
   }, [card.sections.length, mobile])
 
-  /** saute à une section, ou à l'un de ses sous-blocs (target) */
+  /** saute à une section, ou à l'une de ses sous-parties (target) */
   const goTo = (id: string, target = id) => {
     jump.current = id
     setActive(id)
@@ -127,11 +133,12 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
       // sont encore en cours d'animation et fausseraient scrollIntoView
       requestAnimationFrame(() => {
         const el = document.getElementById(`sec-${id}`)
-        const sub = target === id ? null : document.getElementById(`sec-${target}`)
         const g = grid.current
-        if (el && g) g.scrollTop = el.offsetTop - g.offsetTop - 8 + (sub ? sub.offsetTop - 40 : 0)
+        const sub = target === id ? null : document.getElementById(`sec-${target}`)
+        // 60 : la barre d'outils reste affichée en haut du bloc
+        if (el && g) g.scrollTop = el.offsetTop - g.offsetTop - 8 + (sub ? sub.offsetTop - 60 : 0)
       })
-    } else document.getElementById(`sec-${target}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else document.getElementById(`sec-${target}`)?.scrollIntoView({ behavior: 'smooth', block: target === id ? 'start' : 'center' })
     // déjà à la bonne place : pas de défilement, donc pas de fin de défilement
     setTimeout(() => {
       if (jump.current === id) jump.current = null
@@ -288,7 +295,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
           </nav>
         )}
 
-        <div className="editor-grid" ref={grid} data-tab={mobile ? tab : undefined}>
+        <div className={`editor-grid${sideShut && !mobile ? ' side-shut' : ''}`} ref={grid} data-tab={mobile ? tab : undefined}>
           {/* ---------- Plan ---------- */}
           <Outline card={card} active={active} onGo={goTo} onReorder={(a, b) => reorder(card.id, a, b)} onAdd={mobile ? () => insert() : undefined} />
 
@@ -316,6 +323,12 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
           </div>
 
           {/* ---------- Panneau latéral ---------- */}
+          {!mobile && (
+            <button className="side-toggle" title={sideShut ? 'Afficher les détails' : 'Replier les détails'} aria-expanded={!sideShut} onClick={toggleSide}>
+              {sideShut ? <PanelRightOpen size={16} /> : <PanelRightClose size={16} />}
+              <span>Détails</span>
+            </button>
+          )}
           <aside className="side">
             <div className="side-block">
               <h4>Statut</h4>

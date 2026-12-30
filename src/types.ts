@@ -38,12 +38,10 @@ export interface MediaInfo {
 /** avis porté par une section ; absent : neutre */
 export type Tone = 'positive' | 'negative'
 
-/** sous-bloc d'une section (un point fort, une anecdote…) ; un seul niveau */
+/** sous-bloc d'une section (un point fort, une anecdote…) : du texte seul, le titre et l'avis sont ceux de la section */
 export interface SubSection {
   id: string
-  title: string
   content: string // HTML (TipTap)
-  tone?: Tone
   conflict?: { content: string; at: number }
 }
 

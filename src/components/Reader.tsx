@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BookOpen, Check, ChevronLeft, ChevronRight, Frown, RotateCcw, SlidersHorizontal, Smile, X } from 'lucide-react'
-import type { Card } from '../types'
+import type { Card, Tone } from '../types'
 import { readableParts, type Part } from '../sections'
 import { countWords, formatDuration, useStore } from '../store'
 import { SIZE, keyPoints, loadPrefs, loadSaid, savePrefs, saveSaid, type ReaderPrefs } from '../reader'
@@ -216,10 +216,11 @@ export function Reader({ card }: { card: Card }) {
             if (!grouped) return renderPart(parts[0], false)
             const owner = card.sections.find((s) => s.id === id)
             return (
-              <div key={id} className="r-cluster">
+              <div key={id} className={`r-cluster${prefs.tones && owner?.tone ? ` tone-${owner.tone}` : ''}`}>
                 {prefs.titles && owner && (
                   <h2 className="r-cluster-title">
                     {owner.title || 'Sans titre'}
+                    {prefs.tones && <ToneIcon tone={owner.tone} />}
                     {owner.spoiler && <em>Spoiler</em>}
                   </h2>
                 )}
@@ -312,24 +313,15 @@ export function Reader({ card }: { card: Card }) {
 
 function ReaderSection({ section: s, index, prefs, inCluster, active, said, onSaid }: { section: Part; index: number; prefs: ReaderPrefs; inCluster: boolean; active: boolean; said: boolean; onSaid: () => void }) {
   const tone = prefs.tones ? s.tone : undefined
-  const empty = countWords(s.content) === 0
-  // le titre d'un sous-bloc est un repère à lui seul
-  const title = s.group ? prefs.titles || prefs.points || empty : prefs.titles && !inCluster
-  // déjà indiqué par le titre du bloc quand il est affiché
+  // dans un bloc à sous-blocs, titre, avis et spoiler sont indiqués une fois pour tout l'ensemble
+  const title = prefs.titles && !inCluster
   const spoiler = s.spoiler && !(inCluster && prefs.titles)
   return (
-    <section data-r={index} className={`r-section${said ? ' said' : ''}${active ? ' cur' : ''}${tone ? ` tone-${tone}` : ''}${s.group ? ' item' : ''}`}>
-      {/* une par une : le bloc parent n'est pas à l'écran, on le rappelle */}
-      {s.group && prefs.titles && !inCluster && (
-        <p className="r-group">
-          {s.group} <span>{s.rank}</span>
-        </p>
-      )}
+    <section data-r={index} className={`r-section${said ? ' said' : ''}${active ? ' cur' : ''}${tone ? ` tone-${tone}` : ''}${s.group && inCluster ? ' item' : ''}`}>
       {(title || spoiler) && (
         <h2>
           {title && (s.title || 'Sans titre')}
-          {tone === 'positive' && <Smile size="1.1em" />}
-          {tone === 'negative' && <Frown size="1.1em" />}
+          {!inCluster && <ToneIcon tone={tone} />}
           {spoiler && <em>Spoiler</em>}
         </h2>
       )}
@@ -342,16 +334,18 @@ function ReaderSection({ section: s, index, prefs, inCluster, active, said, onSa
           </div>
         </div>
       )}
-      {empty ? null : prefs.points ? <Points html={s.content} /> : <div className="r-body" dangerouslySetInnerHTML={{ __html: s.content }} />}
+      {prefs.points ? <Points html={s.content} /> : <div className="r-body" dangerouslySetInnerHTML={{ __html: s.content }} />}
       <button className="r-said" aria-pressed={said} onMouseDown={(e) => e.preventDefault()} onClick={onSaid}>
         <i>
-          <Check size={14} strokeWidth={3} />
+          {s.rank && inCluster && !said ? s.rank : <Check size={14} strokeWidth={3} />}
         </i>
-        {said ? 'Dite' : 'C’est dit'}
+        <span>{said ? 'Dite' : 'C’est dit'}</span>
       </button>
     </section>
   )
 }
+
+const ToneIcon = ({ tone }: { tone?: Tone }) => (tone === 'positive' ? <Smile size="1.1em" /> : tone === 'negative' ? <Frown size="1.1em" /> : null)
 
 function Points({ html }: { html: string }) {
   const { points, fallback } = useMemo(() => keyPoints(html), [html])

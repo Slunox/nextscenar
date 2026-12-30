@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import type { Editor } from '@tiptap/react'
 import { ChevronDown, ChevronUp, Film, Plus, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Section } from '../types'
@@ -7,6 +9,7 @@ import { ConflictBanner } from './ConflictBanner'
 import { SectionRail } from './editor/SectionRail'
 import { Inserter } from './editor/Inserter'
 import { TextEditor } from './editor/TextEditor'
+import { EditorToolbar } from './editor/EditorToolbar'
 import { SubBlock } from './editor/SubBlock'
 
 export function SectionBlock({
@@ -36,20 +39,30 @@ export function SectionBlock({
   const m = section.media
   const items = section.items ?? []
 
-  const change = (patch: Partial<Section>) => {
-    // les sous-blocs qui avaient le même avis que la section la suivent
-    if ('tone' in patch && items.length) patch = { ...patch, items: items.map((i) => (i.tone === section.tone ? { ...i, tone: patch.tone } : i)) }
-    update(cardId, section.id, patch)
+  // texte où l'on écrit : la barre d'outils de la section agit dessus
+  const [target, setTarget] = useState<{ id: string; editor: Editor } | null>(null)
+  const [main, setMain] = useState<Editor | null>(null)
+  const ids = [section.id, ...items.map((i) => i.id)]
+  const active = target && ids.includes(target.id) && !target.editor.isDestroyed ? target : main && !main.isDestroyed ? { id: section.id, editor: main } : null
+  const onActive = (id: string, editor: Editor) => {
+    setTarget({ id, editor })
+    if (id === section.id) setMain(editor)
   }
 
-  const addItem = () => {
+  /** ajoute un sous-bloc à la fin, ou juste après celui donné, prêt à écrire */
+  const addItem = (afterId?: string) => {
     const id = uid()
-    useStore.getState().setItems(cardId, section.id, (list) => [...list, { id, title: '', content: '', tone: section.tone }])
-    requestAnimationFrame(() => {
+    useStore.getState().setItems(cardId, section.id, (list) => list.toSpliced(afterId ? list.findIndex((i) => i.id === afterId) + 1 : list.length, 0, { id, content: '' }))
+    // la zone d'écriture est créée juste après l'affichage
+    let tries = 0
+    const focus = () => {
       const el = document.getElementById(`sec-${id}`)
-      el?.querySelector<HTMLInputElement>('.sub-title')?.focus({ preventScroll: true })
-      el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    })
+      const text = el?.querySelector<HTMLElement>('.ProseMirror')
+      if (!text) return void (tries++ < 20 && requestAnimationFrame(focus))
+      text.focus({ preventScroll: true })
+      el!.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+    requestAnimationFrame(focus)
   }
 
   const removeSection = () => {
@@ -76,7 +89,7 @@ export function SectionBlock({
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 320, damping: 32 }}
     >
-      <SectionRail section={section} index={index} onChange={change} />
+      <SectionRail section={section} index={index} onChange={(patch) => update(cardId, section.id, patch)} />
       <div className="section-head">
         <input
           className="section-title"
@@ -133,22 +146,23 @@ export function SectionBlock({
         </div>
       )}
 
-      <TextEditor id={section.id} content={section.content} placeholder={section.hint} onChange={(content) => update(cardId, section.id, { content })} />
+      {active && <EditorToolbar key={active.id} id={active.id} editor={active.editor} ids={ids} />}
+      <TextEditor main id={section.id} content={section.content} placeholder={section.hint} onChange={(content) => update(cardId, section.id, { content })} onActive={onActive} />
       {items.length > 0 && (
         <div className="subs">
           <AnimatePresence initial={false}>
             {items.map((item, i) => (
-              <SubBlock key={item.id} cardId={cardId} sectionId={section.id} item={item} index={i} total={items.length} />
+              <SubBlock key={item.id} cardId={cardId} sectionId={section.id} item={item} index={i} total={items.length} onActive={onActive} onAdd={() => addItem(item.id)} />
             ))}
           </AnimatePresence>
-          <button className="add-section add-sub" onClick={addItem}>
+          <button className="add-section add-sub" title="Ctrl+Entrée depuis un sous-bloc" onClick={() => addItem()}>
             <Plus size={14} /> Ajouter un sous-bloc
           </button>
         </div>
       )}
       <div className="section-foot">
         {items.length === 0 && (
-          <button className="first-sub" title="Découper cette section en sous-blocs (un par point fort, par exemple)" onClick={addItem}>
+          <button className="first-sub" title="Découper cette section en sous-blocs (un par point fort, par exemple)" onClick={() => addItem()}>
             <Plus size={12} /> Sous-bloc
           </button>
         )}

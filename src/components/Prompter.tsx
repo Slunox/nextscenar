@@ -462,12 +462,14 @@ export function Prompter({ card }: { card: Card }) {
       <div className="prompter-scroll" ref={scroller} onScroll={onScroll} onClick={advance}>
         <div className="prompter-text" style={{ fontSize: shown, width: mobile ? '92%' : `${width}%` }}>
           {sections.map((s, i) => (
-            <section key={s.id} data-p={i} className={`p-section${s.spoiler ? ' spoiler' : ''}`} style={{ opacity: i === current ? 1 : 0.42 }}>
-              <h2>
-                {s.spoiler && '⚠️ '}
-                {s.lead && `${s.group} · `}
-                {s.title}
-              </h2>
+            <section key={s.id} data-p={i} className={`p-section${s.spoiler ? ' spoiler' : ''}${s.group ? ' item' : ''}`} style={{ opacity: i === current ? 1 : 0.42 }}>
+              {/* les sous-blocs suivent le titre de leur section, sans le répéter */}
+              {(!s.group || s.lead) && (
+                <h2>
+                  {s.spoiler && '⚠️ '}
+                  {s.group ?? s.title}
+                </h2>
+              )}
               {s.media && (
                 <div className="p-media">
                   {s.media.poster && <img src={s.media.poster} alt="" />}

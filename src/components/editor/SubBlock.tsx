@@ -1,18 +1,34 @@
-import { useState } from 'react'
-import { ChevronDown, ChevronRight, ChevronUp, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react'
 import { motion } from 'motion/react'
+import type { Editor } from '@tiptap/react'
 import type { SubSection } from '../../types'
-import { countWords, useStore } from '../../store'
+import { useStore } from '../../store'
+import { useDictation } from '../../dictation'
 import { toast } from '../../notify'
 import { ConflictBanner } from '../ConflictBanner'
 import { TextEditor } from './TextEditor'
-import { TonePick } from './TonePick'
 
-/** Sous-bloc d'une section : un titre, un texte et un avis */
-export function SubBlock({ cardId, sectionId, item, index, total }: { cardId: string; sectionId: string; item: SubSection; index: number; total: number }) {
-  const [shut, setShut] = useState(false)
+/** Sous-bloc d'une section : juste du texte (titre, avis et barre d'outils sont ceux de la section) */
+export function SubBlock({
+  cardId,
+  sectionId,
+  item,
+  index,
+  total,
+  onActive,
+  onAdd,
+}: {
+  cardId: string
+  sectionId: string
+  item: SubSection
+  index: number
+  total: number
+  onActive: (id: string, editor: Editor) => void
+  onAdd: () => void
+}) {
+  const dictating = useDictation((s) => s.active === item.id)
   const set = (patch: Partial<SubSection>) => useStore.getState().updateItem(cardId, sectionId, item.id, patch)
-  const words = countWords(item.content)
+  const drop = () => useStore.getState().setItems(cardId, sectionId, (list) => list.filter((i) => i.id !== item.id))
 
   const move = (d: -1 | 1) =>
     useStore.getState().setItems(cardId, sectionId, (list) => {
@@ -22,8 +38,9 @@ export function SubBlock({ cardId, sectionId, item, index, total }: { cardId: st
 
   const remove = () => {
     const gone = structuredClone(item)
-    useStore.getState().setItems(cardId, sectionId, (list) => list.filter((i) => i.id !== item.id))
-    toast(<>Sous-bloc « {gone.title || 'Sans titre'} » supprimé</>, {
+    drop()
+    if (!gone.content) return
+    toast('Sous-bloc supprimé', {
       label: 'Annuler',
       run: () => useStore.getState().setItems(cardId, sectionId, (list) => (list.some((i) => i.id === gone.id) ? list : list.toSpliced(index, 0, gone))),
     }, 6000)
@@ -32,30 +49,30 @@ export function SubBlock({ cardId, sectionId, item, index, total }: { cardId: st
   return (
     <motion.div
       id={`sec-${item.id}`}
-      className={`sub${shut ? ' shut' : ''}${item.tone ? ` tone-${item.tone}` : ''}`}
+      className={`sub${dictating ? ' rec' : ''}`}
       layout="position"
-      initial={{ opacity: 0, y: -10, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.96 }}
-      transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.97 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+      onKeyDownCapture={(e) => {
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault()
+          e.stopPropagation()
+          onAdd()
+        } else if (e.key === 'Backspace' && !item.content && (e.target as HTMLElement).closest('.ProseMirror')) {
+          // déjà vide : effacer encore retire le sous-bloc et remonte au texte d'avant
+          e.preventDefault()
+          e.stopPropagation()
+          const all = [...(e.currentTarget.closest('.section')?.querySelectorAll<HTMLElement>('.ProseMirror') ?? [])]
+          all[all.indexOf(e.currentTarget.querySelector<HTMLElement>('.ProseMirror')!) - 1]?.focus()
+          drop()
+        }
+      }}
     >
-      <div className="sub-head">
-        <button className="btn ghost sm icon" title={shut ? 'Déplier' : 'Replier'} aria-expanded={!shut} onClick={() => setShut(!shut)}>
-          {shut ? <ChevronRight size={15} /> : <ChevronDown size={15} />}
-        </button>
-        <input
-          className="sub-title"
-          value={item.title}
-          placeholder="Titre du sous-bloc"
-          onChange={(e) => set({ title: e.target.value })}
-          onKeyDown={(e) => {
-            // Entrée : on passe au texte
-            if (e.key !== 'Enter' || shut) return
-            e.preventDefault()
-            e.currentTarget.closest('.sub')?.querySelector<HTMLElement>('.ProseMirror')?.focus()
-          }}
-        />
-        {shut && words > 0 && <span className="sub-words">{words} mots</span>}
+      <ConflictBanner section={item} onResolve={set} />
+      <div className="sub-row">
+        <TextEditor id={item.id} content={item.content} placeholder="Écris ton point ici…" onChange={(content) => set({ content })} onActive={onActive} />
         <div className="section-tools">
           <button className="btn ghost sm icon" title="Monter le sous-bloc" disabled={index === 0} onClick={() => move(-1)}>
             <ChevronUp size={14} />
@@ -67,11 +84,6 @@ export function SubBlock({ cardId, sectionId, item, index, total }: { cardId: st
             <Trash2 size={13} />
           </button>
         </div>
-        <TonePick tone={item.tone} onChange={(tone) => set({ tone })} left />
-      </div>
-      <div className="sub-body">
-        <ConflictBanner section={item} onResolve={set} />
-        <TextEditor id={item.id} content={item.content} placeholder="Développe ce point…" onChange={(content) => set({ content })} />
       </div>
     </motion.div>
   )

@@ -24,7 +24,7 @@ export function parseBackup(text: string, now = Date.now()): { cards: Card[]; sk
       continue
     }
     const sections = (Array.isArray(c.sections) ? c.sections : []).filter(isObj).map((s) => {
-      const items = (Array.isArray(s.items) ? s.items : []).filter(isObj).map((i) => ({ ...i, id: str(i.id) || uid(), title: str(i.title), content: str(i.content) }))
+      const items = (Array.isArray(s.items) ? s.items : []).filter(isObj).map((i) => ({ id: str(i.id) || uid(), content: str(i.content) }))
       return {
         ...s,
         id: str(s.id) || uid(),
