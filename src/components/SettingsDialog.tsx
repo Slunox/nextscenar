@@ -39,9 +39,13 @@ export function SettingsDialog({ onClose, onOpenTrash }: { onClose: () => void; 
 
   const importJson = async (f: File) => {
     try {
-      const { cards, skipped } = parseBackup(await f.text())
-      useStore.getState().importCards(cards, false)
-      toast(`📥 ${cards.length} fiche(s) importée(s)${skipped ? ` · ${skipped} illisible(s) ignorée(s)` : ''}`)
+      const { cards, templates, skipped } = parseBackup(await f.text())
+      const st = useStore.getState()
+      st.importCards(cards, false)
+      // un modèle présent ici n'est jamais remplacé par celui du fichier
+      const missing = templates.filter((t) => !st.templates[t.id] || 'gone' in st.templates[t.id])
+      missing.forEach(st.saveTemplate)
+      toast(`📥 ${cards.length} fiche(s) importée(s)${missing.length ? ` · ${missing.length} modèle(s)` : ''}${skipped ? ` · ${skipped} illisible(s) ignorée(s)` : ''}`)
     } catch {
       toast('❌ Fichier invalide')
     }

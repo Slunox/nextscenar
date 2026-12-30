@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { seed } from './helpers'
 
@@ -136,7 +137,9 @@ test('bibliothèque : créer, dupliquer, masquer, supprimer, revenir à l’orig
   await expect(page.getByRole('button', { name: 'Supprimer le bloc' })).toBeDisabled()
   await page.getByRole('tab', { name: 'Réglages' }).click()
   await page.getByLabel('Description').fill('Deux films, un gagnant')
-  await closeTo(page)
+  // Échap ferme l'éditeur, pas la bibliothèque derrière
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.tpl-editor')).toHaveCount(0)
   await expect(tiles.last()).toHaveText('Le duel')
 
   const duel = page.locator('.tpl-tile', { hasText: 'Le duel' })
@@ -164,4 +167,80 @@ test('bibliothèque : créer, dupliquer, masquer, supprimer, revenir à l’orig
   await openLibrary(page)
   await expect(tiles).toHaveCount(9)
   await expect(news).toContainText('Masqué')
+})
+
+const newCard = async (page: Page, name: string) => {
+  await page.keyboard.press('Control+k')
+  await page.keyboard.type('nouvelle fiche')
+  await page.keyboard.press('Enter')
+  await page.locator('.cat-tile', { hasText: name }).click()
+}
+const titles = (page: Page) => page.locator('.editor .section-title').evaluateAll((l) => l.map((e) => (e as HTMLInputElement).value))
+
+test('créer un top 7 avec ses questions, puis passer à 10 et à 3 sans perdre un texte', async ({ page }) => {
+  await seed(page, [card])
+  await newCard(page, 'Classement thématique')
+  const dialog = page.locator('.modal')
+  await expect(dialog.locator('.cp-item')).toHaveCount(8)
+  await dialog.getByRole('button', { name: 'Créer la fiche' }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('Il manque cette réponse.')
+  await expect(dialog.getByLabel('Thème')).toBeFocused()
+  await dialog.getByLabel('Thème').fill('films de SF')
+  await dialog.getByLabel('Nombre, autre nombre').fill('7')
+  await expect(dialog.locator('.cp-item')).toHaveCount(10)
+  await dialog.getByRole('button', { name: 'Créer la fiche' }).click()
+  await expect(page.locator('.title-input')).toHaveValue('Top 7 : films de SF')
+  await expect.poll(() => titles(page)).toEqual(['Intro', '#7', '#6', '#5', '#4', '#3', '#2', '#1', 'Mentions honorables', 'Outro'])
+
+  // un texte dans #6
+  await page.locator('[data-section]').nth(2).locator('.ProseMirror').first().click()
+  await page.keyboard.type('Alien, évidemment')
+
+  await page.getByRole('button', { name: 'Modifier les réponses' }).click()
+  await dialog.getByRole('button', { name: '10', exact: true }).click()
+  await expect(dialog.locator('.aj-list .new')).toHaveCount(3)
+  await dialog.getByRole('button', { name: 'Appliquer' }).click()
+  await expect(page.locator('.title-input')).toHaveValue('Top 10 : films de SF')
+  await expect.poll(() => titles(page).then((t) => t.slice(0, 6))).toEqual(['Intro', '#10', '#9', '#8', '#7', '#6'])
+
+  await page.getByRole('button', { name: 'Modifier les réponses' }).click()
+  await dialog.getByRole('button', { name: '3', exact: true }).click()
+  await expect(dialog.locator('.aj-warn')).toContainText('#6')
+  await dialog.getByRole('button', { name: 'Appliquer' }).click()
+  await expect.poll(() => titles(page)).toEqual(['Intro', '#6', '#3', '#2', '#1', 'Mentions honorables', 'Outro'])
+  await expect(page.locator('[data-section]').nth(1)).toContainText('Alien, évidemment')
+  await page.getByRole('button', { name: 'Annuler', exact: true }).last().click()
+  await expect.poll(() => titles(page).then((t) => t.length)).toBe(13)
+})
+
+test('une fiche devient un modèle, partagé en fichier puis importé ailleurs', async ({ page, browser }) => {
+  await seed(page, [card])
+  await page.locator('.kcard').first().click()
+  await page.getByRole('button', { name: 'Enregistrer comme modèle' }).click()
+  await page.getByLabel('Nom du modèle').fill('Mon format')
+  await page.getByRole('button', { name: 'Garder les textes écrits' }).click()
+  await page.getByRole('button', { name: 'Créer le modèle' }).click()
+  await expect(page.locator('.tb')).toHaveCount(1)
+  await expect(page.locator('.tb .prose')).toContainText('Bonjour')
+  await page.keyboard.press('Escape')
+  // Échap ferme le modèle, pas la fiche dessous
+  await expect(page.locator('.tpl-editor')).toHaveCount(0)
+  await expect(page.locator('.editor')).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.editor')).toHaveCount(0)
+
+  await openLibrary(page)
+  const download = page.waitForEvent('download')
+  await page.locator('.tpl-tile', { hasText: 'Mon format' }).getByTitle('Exporter en fichier').click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('modele-mon-format.json')
+
+  const other = await (await browser.newContext()).newPage()
+  await seed(other, [card])
+  await openLibrary(other)
+  await other.locator('input[type=file][accept*=".json"]').setInputFiles({ name: 'modele.json', mimeType: 'application/json', buffer: readFileSync(await file.path()) })
+  await expect(other.locator('.toast').last()).toContainText('importé')
+  await expect(other.getByLabel('Nom du modèle')).toHaveValue('Mon format')
+  await expect(other.locator('.tb .prose')).toContainText('Bonjour')
+  await other.context().close()
 })

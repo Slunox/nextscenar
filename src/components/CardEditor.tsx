@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, CalendarDays, CopyPlus, Film, Flame, History, ImagePlus, ListOrdered, MonitorPlay, PanelRightClose, PanelRightOpen, PenLine, SlidersHorizontal, Plus, Star, Trash2, Tv, X } from 'lucide-react'
+import { BookOpen, CalendarDays, CopyPlus, Film, Flame, History, ImagePlus, LayoutTemplate, ListChecks, ListOrdered, MonitorPlay, PanelRightClose, PanelRightOpen, PenLine, SlidersHorizontal, Plus, Star, Trash2, Tv, X } from 'lucide-react'
 import type { Card, MediaInfo } from '../types'
 import { STATUSES, getStatus } from '../templates'
 import { useLook, useVisibleTemplates } from '../library'
@@ -21,6 +21,8 @@ import { Tags } from './editor/TagsField'
 import { Checklist } from './editor/Checklist'
 import { Takes } from './editor/Takes'
 import { MediaFields } from './editor/MediaFields'
+import { AnswersDialog } from './templates/AnswersDialog'
+import { SaveAsTemplate } from './templates/SaveAsTemplate'
 
 type PickTarget = { kind: 'card' } | { kind: 'section'; id: string } | null
 type MobileTab = 'script' | 'plan' | 'details'
@@ -36,6 +38,7 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
   const [pick, setPick] = useState<PickTarget>(null)
   // chaque ouverture recharge la liste (nouvelle clé)
   const [history, setHistory] = useState(0)
+  const [dialog, setDialog] = useState<'answers' | 'template' | null>(null)
   // dernière section ajoutée ici : mise en avant, titre prêt à être tapé
   const [fresh, setFresh] = useState<string | null>(null)
   const [active, setActive] = useState<string | undefined>(card.sections[0]?.id)
@@ -383,6 +386,16 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
                   <Flame size={16} />
                 </button>
               </div>
+              <div className="tpl-links">
+                {card.template && (
+                  <button className="btn sm" onClick={() => setDialog('answers')}>
+                    <ListChecks size={14} /> Modifier les réponses
+                  </button>
+                )}
+                <button className="btn ghost sm" onClick={() => setDialog('template')}>
+                  <LayoutTemplate size={14} /> Enregistrer comme modèle
+                </button>
+              </div>
               <Tags card={card} />
             </div>
 
@@ -426,6 +439,10 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
             </div>
           </Modal>
         )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {dialog === 'answers' && card.template && <AnswersDialog key="answers" card={card} onClose={() => setDialog(null)} />}
+        {dialog === 'template' && <SaveAsTemplate key="template" card={card} onClose={() => setDialog(null)} />}
       </AnimatePresence>
       <AnimatePresence>{!!history && <HistoryDialog key={history} card={card} onClose={() => setHistory(0)} />}</AnimatePresence>
     </motion.div>

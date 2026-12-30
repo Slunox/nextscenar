@@ -1,15 +1,18 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { AnimatePresence } from 'motion/react'
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowLeft, CopyPlus, Eye, EyeOff, FilePlus, GripVertical, RotateCcw, Trash2, X } from 'lucide-react'
-import type { Template } from '../../types'
+import { ArrowLeft, CopyPlus, Download, Eye, EyeOff, FilePlus, FileText, GripVertical, RotateCcw, Trash2, Upload, X } from 'lucide-react'
+import type { Card, Template } from '../../types'
 import { useStore } from '../../store'
 import { uid } from '../../uid'
 import { toast } from '../../notify'
 import { TEMPLATE_COLORS, isBuiltin } from '../../templates'
 import { addTemplate, type NewTemplate } from '../../addTemplate'
-import { editTemplate, useTemplates } from '../../library'
+import { cardLook, editTemplate, useTemplates } from '../../library'
+import { downloadTemplate, readTemplateFile } from '../../templateFile'
+import { SaveAsTemplate } from './SaveAsTemplate'
 import { Modal } from '../../ui'
 
 const blank = (n: number): NewTemplate => ({
@@ -32,7 +35,20 @@ export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
   const saved = useStore((s) => s.templates)
   const hidden = useStore((s) => s.templatePrefs.hidden)
   const setPrefs = useStore((s) => s.setTemplatePrefs)
-  const [pick, setPick] = useState(false)
+  const cards = useStore((s) => s.cards)
+  const [pick, setPick] = useState<'template' | 'card' | null>(null)
+  const [from, setFrom] = useState<Card | null>(null)
+  const file = useRef<HTMLInputElement>(null)
+
+  const importFile = async (f: File) => {
+    try {
+      const t = readTemplateFile(await f.text())
+      addTemplate(t)
+      toast(<>Modèle « {t.label} » importé</>)
+    } catch {
+      toast('❌ Ce fichier n’est pas un modèle NextScenar')
+    }
+  }
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
   const onDragEnd = ({ active, over }: DragEndEvent) => {
@@ -59,21 +75,35 @@ export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
     <Modal onClose={onClose} width={1040}>
       <div className="modal-head">
         {pick && (
-          <button className="btn ghost sm icon" style={{ marginLeft: 0 }} aria-label="Retour" onClick={() => setPick(false)}>
+          <button className="btn ghost sm icon" style={{ marginLeft: 0 }} aria-label="Retour" onClick={() => setPick(null)}>
             <ArrowLeft size={16} />
           </button>
         )}
-        <h2>{pick ? 'Partir de quel modèle ?' : 'Mes modèles'}</h2>
+        <h2>{pick === 'card' ? 'Partir de quelle fiche ?' : pick ? 'Partir de quel modèle ?' : 'Mes modèles'}</h2>
         <button className="btn ghost icon" aria-label="Fermer" onClick={onClose}>
           <X size={18} />
         </button>
       </div>
-      <p className="modal-sub">{pick ? 'Il est copié : l’original ne change pas.' : 'Modifier un modèle ne change jamais les fiches déjà créées.'}</p>
+      <p className="modal-sub">{pick === 'card' ? 'Ses blocs servent de départ : la fiche ne change pas.' : pick ? 'Il est copié : l’original ne change pas.' : 'Modifier un modèle ne change jamais les fiches déjà créées.'}</p>
       <div className="modal-body">
-        {pick ? (
+        {pick === 'card' ? (
+          <div className="tpl-pick">
+            {cards.map((c) => (
+              <button key={c.id} onClick={() => setFrom(c)}>
+                <span>{cardLook(c).emoji}</span>
+                <b>
+                  {c.title}
+                  <small>
+                    {c.sections.length} bloc{c.sections.length > 1 ? 's' : ''}
+                  </small>
+                </b>
+              </button>
+            ))}
+          </div>
+        ) : pick ? (
           <div className="tpl-pick">
             {templates.map((t) => (
-              <button key={t.id} onClick={() => (setPick(false), addTemplate(copyOf(t)))}>
+              <button key={t.id} onClick={() => (setPick(null), addTemplate(copyOf(t)))}>
                 <span>{t.emoji}</span>
                 <b>{t.label}</b>
               </button>
@@ -83,7 +113,21 @@ export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
           <>
             <div className="tpl-starts">
               <Start Icon={FilePlus} label="Partir de zéro" hint="Une page blanche" onClick={() => addTemplate(blank(templates.length))} />
-              <Start Icon={CopyPlus} label="Depuis un modèle" hint="Copier puis adapter" onClick={() => setPick(true)} />
+              <Start Icon={CopyPlus} label="Depuis un modèle" hint="Copier puis adapter" onClick={() => setPick('template')} />
+              {cards.length > 0 && <Start Icon={FileText} label="Depuis une fiche" hint="Reprendre ses blocs" onClick={() => setPick('card')} />}
+              <Start Icon={Upload} label="Importer un fichier" hint="Un modèle reçu" onClick={() => file.current?.click()} />
+              <input
+                ref={file}
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  // le même fichier doit pouvoir être choisi deux fois de suite
+                  e.target.value = ''
+                  if (f) void importFile(f)
+                }}
+              />
             </div>
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
               <SortableContext items={templates.map((t) => t.id)} strategy={rectSortingStrategy}>
@@ -105,6 +149,17 @@ export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
+      <AnimatePresence>
+        {from && (
+          <SaveAsTemplate
+            card={from}
+            onClose={() => {
+              setFrom(null)
+              setPick(null)
+            }}
+          />
+        )}
+      </AnimatePresence>
     </Modal>
   )
 }
@@ -154,6 +209,9 @@ function Tile({ t, hidden, state, onHide, onCopy, onDrop }: { t: Template; hidde
         </button>
         <button className="btn ghost sm icon" title="Dupliquer" onClick={onCopy}>
           <CopyPlus size={14} />
+        </button>
+        <button className="btn ghost sm icon" title="Exporter en fichier" onClick={() => downloadTemplate(t)}>
+          <Download size={14} />
         </button>
         {state === 'edited' && (
           <button className="btn ghost sm icon" title="Revenir à l’original" onClick={onDrop}>

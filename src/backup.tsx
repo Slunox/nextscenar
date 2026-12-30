@@ -1,5 +1,5 @@
 /**
- * Sauvegarde JSON de toutes les fiches.
+ * Sauvegarde JSON de toutes les fiches et des modèles.
  */
 import { useStore } from './store'
 
@@ -7,7 +7,8 @@ const LAST_KEY = 'nextscenar-last-backup'
 const DAY = 24 * 60 * 60 * 1000
 
 export function exportBackup() {
-  const blob = new Blob([JSON.stringify({ app: 'nextscenar', version: 1, cards: useStore.getState().cards }, null, 2)], {
+  const { cards, templates, templatePrefs } = useStore.getState()
+  const blob = new Blob([JSON.stringify({ app: 'nextscenar', version: 1, cards, templates, templatePrefs }, null, 2)], {
     type: 'application/json',
   })
   const a = document.createElement('a')

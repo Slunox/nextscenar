@@ -5,7 +5,7 @@ Studio d’écriture pour vidéos ciné & séries : un kanban pour suivre ce qu�
 ## Fonctionnalités
 
 - **Kanban** Idées → Écriture → Prêt à tourner → Tourné → Montage → Publié, avec glisser-déposer animé, annulation et confettis à la publication.
-- **Templates par catégorie** : avis de série, avis de film, Top 5, prochaines sorties, mes visionnages, actu, format libre.
+- **Modèles de fiches** : avis de série, avis de film, top, prochaines sorties, mes visionnages, actu, format libre. Tous modifiables ; crée les tiens avec des variables (nombre, texte, choix, oui/non, date, film), des blocs répétés ou optionnels, et partage-les en fichier.
 - **Éditeur par sections** (gras, surlignage, listes, citations…), plan réordonnable, sections « spoiler », durée estimée à l’oral.
 - **TMDB** : recherche, films à venir, séries en cours. Affiche, synopsis, saisons, épisodes, casting, plateformes, bande-annonce… Tout reste modifiable.
 - **Calendrier** : les fiches datées par jour (titre + statut), glisser-déposer vers une autre date ou vers « Sans date ».
