@@ -80,7 +80,7 @@ function mergeList<T extends { id: string }>(
 function mergeSection(b: Section | undefined, l: Section, r: Section, tie: 'local' | 'remote', at: number): Section {
   const base = b ?? ({} as Section)
   const merged: Section = { ...l }
-  for (const k of ['title', 'spoiler', 'hint', 'media', 'mediaSlot', 'collapsed'] as const) {
+  for (const k of ['title', 'spoiler', 'tone', 'hint', 'media', 'mediaSlot', 'collapsed'] as const) {
     ;(merged as unknown as Record<string, unknown>)[k] = pick(base[k], l[k], r[k], tie)
   }
   const lc = l.content
@@ -92,6 +92,7 @@ function mergeSection(b: Section | undefined, l: Section, r: Section, tie: 'loca
     merged.content = lc
     merged.conflict = { content: rc, at }
   }
+  if (!merged.tone) delete merged.tone
   // un conflit déjà signalé d'un côté reste signalé tant que personne ne l'a réglé
   merged.conflict ??= pick(base.conflict, l.conflict, r.conflict, tie)
   if (!merged.conflict) delete merged.conflict

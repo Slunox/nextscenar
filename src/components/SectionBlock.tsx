@@ -8,9 +8,6 @@ import {
   Bold,
   ChevronDown,
   ChevronUp,
-  Plus,
-  Eye,
-  EyeOff,
   Film,
   Heading2,
   Highlighter,
@@ -28,7 +25,10 @@ import {
 import { motion } from 'motion/react'
 import type { Section } from '../types'
 import { countWords, formatDuration, useStore } from '../store'
+import { toast } from '../notify'
 import { ConflictBanner } from './ConflictBanner'
+import { SectionRail } from './editor/SectionRail'
+import { Inserter } from './editor/Inserter'
 import { dictationSupported, spokenToPieces, startDictation, stopDictation, useDictation } from '../dictation'
 
 export function SectionBlock({
@@ -36,19 +36,23 @@ export function SectionBlock({
   section,
   index,
   total,
+  fresh,
   onPickMedia,
   onMove,
+  onInsert,
 }: {
   cardId: string
   section: Section
   index: number
   total: number
+  /** vient d'être ajoutée : petite entrée en scène */
+  fresh: boolean
   onPickMedia: () => void
   onMove: (dir: -1 | 1) => void
+  onInsert: () => void
 }) {
   const update = useStore((s) => s.updateSection)
   const remove = useStore((s) => s.removeSection)
-  const addSection = useStore((s) => s.addSection)
   const wpm = useStore((s) => s.settings.wpm)
   const words = countWords(section.content)
   const dictating = useDictation((s) => s.active === section.id)
@@ -122,19 +126,32 @@ export function SectionBlock({
 
   const m = section.media
 
+  const removeSection = () => {
+    const gone = structuredClone(section)
+    remove(cardId, section.id)
+    toast(<>Section « {gone.title || 'Sans titre'} » supprimée</>, {
+      label: 'Annuler',
+      run: () => {
+        const st = useStore.getState()
+        const now = st.cards.find((c) => c.id === cardId)?.sections
+        if (now && !now.some((s) => s.id === gone.id)) st.updateCard(cardId, { sections: now.toSpliced(index, 0, gone) })
+      },
+    }, 6000)
+  }
+
   return (
     <motion.article
       id={`sec-${section.id}`}
       data-section={section.id}
-      className={`section${section.spoiler ? ' spoiler' : ''}`}
+      className={`section${section.spoiler ? ' spoiler' : ''}${section.tone ? ` tone-${section.tone}` : ''}${fresh ? ' fresh' : ''}`}
       layout="position"
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, y: -14, scale: 0.94 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ type: 'spring', stiffness: 320, damping: 32 }}
     >
+      <SectionRail section={section} index={index} onChange={(patch) => update(cardId, section.id, patch)} />
       <div className="section-head">
-        <span className="section-num">{String(index + 1).padStart(2, '0')}</span>
         <input
           className="section-title"
           value={section.title}
@@ -149,22 +166,12 @@ export function SectionBlock({
           <button className="btn ghost sm icon" title="Descendre" disabled={index === total - 1} onClick={() => onMove(1)}>
             <ChevronDown size={15} />
           </button>
-          <button
-            className="btn ghost sm icon"
-            title={section.spoiler ? 'Retirer le marquage spoiler' : 'Marquer comme spoiler'}
-            onClick={() => update(cardId, section.id, { spoiler: !section.spoiler })}
-          >
-            {section.spoiler ? <Eye size={15} /> : <EyeOff size={15} />}
-          </button>
           {!m && !section.mediaSlot && (
             <button className="btn ghost sm icon" title="Lier un film / une série" onClick={onPickMedia}>
               <Film size={15} />
             </button>
           )}
-          <button className="btn ghost sm icon" title="Ajouter une section après" onClick={() => addSection(cardId, section.id)}>
-            <Plus size={15} />
-          </button>
-          <button className="btn ghost sm icon danger" title="Supprimer la section" onClick={() => remove(cardId, section.id)}>
+          <button className="btn ghost sm icon danger" title="Supprimer la section" onClick={removeSection}>
             <Trash2 size={14} />
           </button>
         </div>
@@ -237,6 +244,8 @@ export function SectionBlock({
         <span>{words} mots</span>
         <span>≈ {formatDuration(words, wpm)}</span>
       </div>
+      {/* après la dernière section, c'est le grand bouton du bas qui prend le relais */}
+      {index < total - 1 && <Inserter onAdd={onInsert} />}
     </motion.article>
   )
 }

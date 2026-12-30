@@ -36,7 +36,8 @@ interface State {
   moveCard: (id: string, status: StatusId, overId?: string | null) => void
   reorderCard: (id: string, overId: string) => void
   updateSection: (cardId: string, sectionId: string, patch: Partial<Section>) => void
-  addSection: (cardId: string, afterId?: string) => void
+  /** après la section donnée, au début (null) ou à la fin ; renvoie l'id de la nouvelle */
+  addSection: (cardId: string, afterId?: string | null) => string
   removeSection: (cardId: string, sectionId: string) => void
   reorderSections: (cardId: string, from: number, to: number) => void
   setOpenCard: (id: string | null) => void
@@ -173,16 +174,19 @@ export const useStore = create<State>()(
         }))
       },
 
-      addSection: (cardId, afterId) =>
+      addSection: (cardId, afterId) => {
+        const nid = uid()
         set((st) => ({
           cards: st.cards.map((c) => {
             if (c.id !== cardId) return c
             const sections = [...c.sections]
-            const idx = afterId ? sections.findIndex((s) => s.id === afterId) + 1 : sections.length
-            sections.splice(idx, 0, { id: uid(), title: 'Nouvelle section', content: '' })
+            const idx = afterId === null ? 0 : afterId ? sections.findIndex((s) => s.id === afterId) + 1 : sections.length
+            sections.splice(idx, 0, { id: nid, title: 'Nouvelle section', content: '' })
             return touch({ ...c, sections })
           }),
-        })),
+        }))
+        return nid
+      },
 
       removeSection: (cardId, sectionId) =>
         set((st) => ({

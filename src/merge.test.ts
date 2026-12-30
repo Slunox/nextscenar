@@ -43,6 +43,11 @@ describe('mergeCards', () => {
     expect('takes' in mergeCards(base, base, base)).toBe(false)
   })
 
+  it('garde l’avis donné à une section pendant que l’autre appareil écrit', () => {
+    const m = mergeCards(base, withSection(base, 'a', { tone: 'negative' }), withSection(base, 'a', { content: '<p>A2</p>' }))
+    expect(m.sections[0]).toMatchObject({ tone: 'negative', content: '<p>A2</p>' })
+  })
+
   it('même section modifiée des deux côtés : rien n’est perdu, l’autre version est mise de côté', () => {
     const phone = withSection({ ...base, updatedAt: 20 }, 'b', { content: '<p>B téléphone</p>' })
     const pc = withSection({ ...base, updatedAt: 30 }, 'b', { content: '<p>B PC, plus long</p>' })

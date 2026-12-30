@@ -2,8 +2,9 @@ import { useEffect, useRef } from 'react'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical, Plus } from 'lucide-react'
+import { Frown, GripVertical, Plus, Smile } from 'lucide-react'
 import type { Card, Section } from '../../types'
+import { ToneGauge } from './ToneGauge'
 import { cardWords, countWords, formatDuration, useStore } from '../../store'
 
 /* ---------------- Plan (réordonnable) ---------------- */
@@ -14,7 +15,7 @@ function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: bo
   // garde la section active visible dans le plan (sans faire défiler le reste de la page)
   useEffect(() => {
     const el = btn.current
-    const list = el?.closest('.outline') as HTMLElement | null
+    const list = el?.closest('.outline-list') as HTMLElement | null
     if (!active || !el || !list) return
     const r = el.getBoundingClientRect()
     const l = list.getBoundingClientRect()
@@ -31,6 +32,8 @@ function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: bo
         <span className="t" style={s.spoiler ? { color: 'var(--red)' } : undefined}>
           {i + 1}. {s.title || 'Sans titre'}
         </span>
+        {s.tone === 'positive' && <Smile size={13} className="tone-pos" aria-label="Positif" />}
+        {s.tone === 'negative' && <Frown size={13} className="tone-neg" aria-label="Négatif" />}
         <span className="w">{w || ''}</span>
       </button>
     </div>
@@ -65,6 +68,7 @@ export function Outline({
   return (
     <nav className="outline">
       <h4>Plan</h4>
+      <div className="outline-list">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onEnd}>
         <SortableContext items={card.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
           {card.sections.map((s, i) => (
@@ -77,6 +81,7 @@ export function Outline({
           <Plus size={16} /> Ajouter une section
         </button>
       )}
+      </div>
       <div className="outline-total">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span>Durée totale</span>
@@ -88,6 +93,7 @@ export function Outline({
             <b>{formatDuration(total - spoilWords, wpm)}</b>
           </div>
         )}
+        <ToneGauge sections={card.sections} />
       </div>
     </nav>
   )

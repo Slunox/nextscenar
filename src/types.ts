@@ -35,11 +35,15 @@ export interface MediaInfo {
   trailer?: string
 }
 
+/** avis porté par une section ; absent : neutre */
+export type Tone = 'positive' | 'negative'
+
 export interface Section {
   id: string
   title: string
   content: string // HTML (TipTap)
   spoiler?: boolean
+  tone?: Tone
   hint?: string
   media?: MediaInfo
   mediaSlot?: boolean

@@ -15,6 +15,7 @@ import { saveVersion } from '../history'
 import { TargetDuration } from './TargetDuration'
 import { ExportMenu } from './ExportMenu'
 import { Outline } from './editor/Outline'
+import { Inserter } from './editor/Inserter'
 import { Tags } from './editor/TagsField'
 import { Checklist } from './editor/Checklist'
 import { Takes } from './editor/Takes'
@@ -34,6 +35,8 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
   const [pick, setPick] = useState<PickTarget>(null)
   // chaque ouverture recharge la liste (nouvelle clé)
   const [history, setHistory] = useState(0)
+  // dernière section ajoutée ici : mise en avant, titre prêt à être tapé
+  const [fresh, setFresh] = useState<string | null>(null)
   const [active, setActive] = useState<string | undefined>(card.sections[0]?.id)
   const scroller = useRef<HTMLDivElement>(null)
   const grid = useRef<HTMLDivElement>(null)
@@ -131,6 +134,20 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
     setTimeout(() => {
       if (jump.current === id) jump.current = null
     }, 1200)
+  }
+
+  const insert = (afterId?: string | null) => {
+    const id = addSection(card.id, afterId)
+    setFresh(id)
+    if (mobile) setTab('script')
+    requestAnimationFrame(() => {
+      const el = document.getElementById(`sec-${id}`)
+      if (!el) return
+      const title = el.querySelector<HTMLInputElement>('.section-title')
+      title?.focus({ preventScroll: true })
+      title?.select()
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    })
   }
 
   const onPicked = (media: MediaInfo) => {
@@ -268,10 +285,11 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
 
         <div className="editor-grid" ref={grid} data-tab={mobile ? tab : undefined}>
           {/* ---------- Plan ---------- */}
-          <Outline card={card} active={active} onGo={goTo} onReorder={(a, b) => reorder(card.id, a, b)} onAdd={mobile ? () => addSection(card.id) : undefined} />
+          <Outline card={card} active={active} onGo={goTo} onReorder={(a, b) => reorder(card.id, a, b)} onAdd={mobile ? () => insert() : undefined} />
 
           {/* ---------- Sections ---------- */}
           <div className="sections" ref={scroller}>
+            {card.sections.length > 0 && <Inserter first onAdd={() => insert(null)} />}
             <AnimatePresence initial={false}>
               {card.sections.map((s, i) => (
                 <SectionBlock
@@ -280,12 +298,14 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
                   section={s}
                   index={i}
                   total={card.sections.length}
+                  fresh={fresh === s.id}
                   onPickMedia={() => setPick({ kind: 'section', id: s.id })}
                   onMove={(d) => reorder(card.id, i, i + d)}
+                  onInsert={() => insert(s.id)}
                 />
               ))}
             </AnimatePresence>
-            <button className="add-section" onClick={() => addSection(card.id)}>
+            <button className="add-section" onClick={() => insert()}>
               <Plus size={16} /> Ajouter une section
             </button>
           </div>
