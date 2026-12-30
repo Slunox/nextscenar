@@ -12,6 +12,8 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: '*.e2e.ts',
   fullyParallel: true,
+  // la machine de GitHub est bien plus lente
+  timeout: CI ? 60_000 : 30_000,
   retries: CI ? 1 : 0,
   reporter: CI ? 'github' : 'list',
   use: {

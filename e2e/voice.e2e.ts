@@ -32,9 +32,16 @@ test('prompteur à la voix : le texte avance quand on parle et attend quand on s
   const start = await top()
   // on lit la 8e phrase : le texte la rejoint
   await say(page, 'phrase numéro 7 où le chat gris traverse lentement')
-  await page.waitForTimeout(1500)
+  await expect.poll(top).toBeGreaterThan(start + 200)
+  // le défilement finit en douceur, plus ou moins vite selon la machine
+  await expect
+    .poll(async () => {
+      const a = await top()
+      await page.waitForTimeout(500)
+      return Math.abs((await top()) - a)
+    })
+    .toBeLessThan(2)
   const reading = await top()
-  expect(reading).toBeGreaterThan(start + 200)
   // on se tait : le texte ne bouge plus
   await page.waitForTimeout(1000)
   expect(Math.abs((await top()) - reading)).toBeLessThan(3)

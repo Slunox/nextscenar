@@ -28,9 +28,12 @@ test('éditeur : déplacer, dupliquer, insérer, supprimer un bloc, et annuler',
   const grips = page.getByRole('button', { name: 'Déplacer le bloc' })
   await grips.last().focus()
   await page.keyboard.press('Space')
-  await page.waitForTimeout(150)
+  // chaque touche attend que la précédente soit prise en compte (annonce pour lecteur d'écran), même sur une machine lente
+  const said = page.locator('.tpl-editor [aria-live], body > [aria-live]').filter({ hasText: 'was moved over' })
+  await expect(said).toHaveCount(1)
+  const before = await said.innerText()
   await page.keyboard.press('ArrowUp')
-  await page.waitForTimeout(300)
+  await expect(said).not.toHaveText(before)
   await page.keyboard.press('Space')
   await expect.poll(() => names(page).then((n) => n[2])).toBe('Outro')
 
