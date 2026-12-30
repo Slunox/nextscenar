@@ -52,6 +52,34 @@ export async function listVersions(cardId: string): Promise<Version[]> {
   return all.sort((a, b) => b.at - a.at)
 }
 
+/** Fiches supprimées (la dernière version de chacune), hors celles revenues depuis (« present ») */
+export async function listDeleted(present: Set<string>): Promise<Version[]> {
+  const db = await open()
+  const req = db.transaction(STORE).objectStore(STORE).getAll()
+  const all = await new Promise<Version[]>((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result as Version[])
+    req.onerror = () => reject(req.error)
+  })
+  const last = new Map<string, Version>()
+  for (const v of all) {
+    if (v.reason !== 'delete' || present.has(v.cardId)) continue
+    if (v.at >= (last.get(v.cardId)?.at ?? 0)) last.set(v.cardId, v)
+  }
+  return [...last.values()].sort((a, b) => b.at - a.at)
+}
+
+/** Efface définitivement toutes les versions de ces fiches */
+export async function forgetCards(ids: string[]) {
+  const db = await open()
+  const tx = db.transaction(STORE, 'readwrite')
+  const store = tx.objectStore(STORE)
+  for (const id of ids) {
+    const keys = store.index('cardId').getAllKeys(id)
+    keys.onsuccess = () => keys.result.forEach((k) => store.delete(k))
+  }
+  await done(tx)
+}
+
 export async function saveVersion(card: Card, reason: Version['reason'] = 'auto') {
   try {
     const db = await open()
@@ -99,7 +127,8 @@ export function startHistory() {
       void saveVersion(old)
     }
     // fiche supprimée à la main : on la garde dans l'historique
-    // (pas lors d'un vidage complet : déconnexion, changement de compte)
+    // (pas lors d'un vidage complet : déconnexion, changement de compte ;
+    // la suppression de la toute dernière fiche est gardée par l'éditeur)
     const removed = prev.cards.filter((c) => !ids.has(c.id))
     if (removed.length === 1 && state.cards.length) void saveVersion(removed[0], 'delete')
   })

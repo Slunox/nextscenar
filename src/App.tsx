@@ -1,6 +1,6 @@
 import { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, BarChart3, Download, Moon, Plus, Search, Settings, Sparkles, Sun } from 'lucide-react'
+import { CalendarClock, CalendarDays, Clapperboard, Columns3, Clock, BarChart3, Download, Moon, Plus, Search, Settings, Sparkles, Sun, Trash2 } from 'lucide-react'
 import { Logo } from './components/Logo'
 import { Board } from './components/Board'
 import { NewCardDialog } from './components/NewCardDialog'
@@ -30,6 +30,7 @@ const CardEditor = lazy(() => loadEditor().then((m) => ({ default: m.CardEditor 
 const CalendarView = lazy(() => loadCalendar().then((m) => ({ default: m.CalendarView })))
 const Prompter = lazy(() => loadPrompter().then((m) => ({ default: m.Prompter })))
 const StatsDialog = lazy(() => import('./components/StatsDialog'))
+const TrashDialog = lazy(() => import('./components/TrashDialog'))
 const SettingsDialog = lazy(() => import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })))
 
 /** Une fois le tableau affiché, on précharge les écrans pour qu'ils s'ouvrent sans attendre */
@@ -56,6 +57,7 @@ export default function App() {
   // 0 : fermée ; sinon une clé neuve à chaque ouverture (jamais l'ancienne palette en train de se fermer)
   const [palette, setPalette] = useState(0)
   const [stats, setStats] = useState(false)
+  const [trash, setTrash] = useState(false)
   const [view, setView] = useState<'board' | 'calendar'>(() => (localStorage.getItem('nextscenar-view') === 'calendar' ? 'calendar' : 'board'))
   useEffect(() => localStorage.setItem('nextscenar-view', view), [view])
   useEffect(preloadScreens, [])
@@ -103,7 +105,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest?.('input, textarea, [contenteditable=true]')
-      if (typing || gate || openId || prompterId || newIn || settings || stats || !!palette) return
+      if (typing || gate || openId || prompterId || newIn || settings || stats || trash || !!palette) return
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault()
         setNewIn('idea')
@@ -115,7 +117,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openId, prompterId, newIn, settings, stats, gate, palette])
+  }, [openId, prompterId, newIn, settings, stats, trash, gate, palette])
 
   const themeNow = resolveTheme(themePref)
   const actions = useMemo<Command[]>(
@@ -132,6 +134,7 @@ export default function App() {
       },
       { id: 'stats', label: 'Statistiques', icon: <BarChart3 size={16} />, keywords: 'stats publiées mois série rythme', run: () => setStats(true) },
       { id: 'backup', label: 'Exporter une sauvegarde (JSON)', icon: <Download size={16} />, keywords: 'sauvegarde backup export', run: exportBackup },
+      { id: 'trash', label: 'Corbeille', icon: <Trash2 size={16} />, keywords: 'supprimées restaurer récupérer effacer', run: () => setTrash(true) },
       { id: 'settings', label: 'Réglages', icon: <Settings size={16} />, keywords: 'options tmdb débit', run: () => setSettings(true) },
     ],
     [themeNow],
@@ -300,7 +303,20 @@ export default function App() {
       <AnimatePresence>
         {settings && (
           <Suspense key="settings" fallback={null}>
-            <SettingsDialog onClose={() => setSettings(false)} />
+            <SettingsDialog
+              onClose={() => setSettings(false)}
+              onOpenTrash={() => {
+                setSettings(false)
+                setTrash(true)
+              }}
+            />
+          </Suspense>
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {trash && (
+          <Suspense key="trash" fallback={null}>
+            <TrashDialog onClose={() => setTrash(false)} />
           </Suspense>
         )}
       </AnimatePresence>

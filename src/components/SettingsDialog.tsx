@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Download, ExternalLink, KeyRound, Upload, X } from 'lucide-react'
+import { Download, ExternalLink, KeyRound, Trash2, Upload, X } from 'lucide-react'
 import { DEFAULT_TMDB_KEY, useStore } from '../store'
 import { cloudEnabled } from '../cloud'
 import { Modal, Switch } from '../ui'
@@ -9,7 +9,7 @@ import { searchMedia } from '../tmdb'
 import { backupLabel, exportBackup } from '../backup'
 import { parseBackup } from '../backupFile'
 
-export function SettingsDialog({ onClose }: { onClose: () => void }) {
+export function SettingsDialog({ onClose, onOpenTrash }: { onClose: () => void; onOpenTrash: () => void }) {
   const settings = useStore((s) => s.settings)
   const update = useStore((s) => s.updateSettings)
   const [key, setKey] = useState(settings.tmdbKey)
@@ -119,13 +119,16 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
         </div>
         <div className="divider" />
         <div className="field" style={{ marginTop: 14 }}>
-          <label>Sauvegarde</label>
-          <div className="row">
+          <label>Sauvegarde et corbeille</label>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
             <button className="btn" onClick={exportJson}>
               <Download size={15} /> Exporter (JSON)
             </button>
             <button className="btn" onClick={() => file.current?.click()}>
               <Upload size={15} /> Importer
+            </button>
+            <button className="btn" onClick={onOpenTrash}>
+              <Trash2 size={15} /> Corbeille
             </button>
             <input ref={file} type="file" accept="application/json" hidden onChange={(e) => e.target.files?.[0] && importJson(e.target.files[0])} />
           </div>

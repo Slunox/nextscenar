@@ -11,6 +11,7 @@ import { burst, toast } from '../notify'
 import { SectionBlock } from './SectionBlock'
 import { MediaPicker } from './MediaPicker'
 import { HistoryDialog } from './HistoryDialog'
+import { saveVersion } from '../history'
 import { TargetDuration } from './TargetDuration'
 import { ExportMenu } from './ExportMenu'
 import { Outline } from './editor/Outline'
@@ -147,8 +148,10 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
 
   const del = () => {
     const snapshot = structuredClone(card)
+    // dernière fiche : la surveillance du store ne la distingue pas d'une déconnexion, on la garde ici
+    if (useStore.getState().cards.length === 1) void saveVersion(snapshot, 'delete')
     useStore.getState().deleteCard(card.id)
-    toast(<>Fiche supprimée</>, { label: 'Annuler', run: () => useStore.getState().importCards([snapshot], false) }, 6000)
+    toast(<>Fiche mise à la corbeille</>, { label: 'Annuler', run: () => useStore.getState().importCards([snapshot], false) }, 6000)
   }
 
   return (
