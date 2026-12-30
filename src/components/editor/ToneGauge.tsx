@@ -5,36 +5,35 @@ import { toneBalance } from '../../tone'
 
 /** Balance positif / négatif de la fiche, en bas du plan */
 export function ToneGauge({ sections }: { sections: Section[] }) {
-  const b = toneBalance(sections)
-  if (b.share === null)
+  const { positive, negative, neutral, score } = toneBalance(sections)
+  if (!positive && !negative)
     return (
       <div className="tone-gauge empty">
         <Smile size={14} /> Marque tes sections en positif ou négatif pour voir la balance.
       </div>
     )
-  const pct = Math.round(b.share * 100)
   const spring = { type: 'spring', stiffness: 170, damping: 22 } as const
   return (
-    <div className="tone-gauge" title="Calculée sur le temps de parole des sections marquées">
+    <div className="tone-gauge" title="+1 par section positive, −1 par section négative">
       <div className="tone-head">
         <span>Avis</span>
-        <b>{b.label}</b>
+        <b className={score > 0 ? 'tone-pos' : score < 0 ? 'tone-neg' : undefined}>{score > 0 ? `+${score}` : score < 0 ? `−${-score}` : '0'}</b>
       </div>
-      <div className="tone-bar" role="img" aria-label={`${pct} % positif, ${100 - pct} % négatif`}>
-        <motion.i className="pos" initial={false} animate={{ flexGrow: b.share }} transition={spring} />
-        <motion.i className="neg" initial={false} animate={{ flexGrow: 1 - b.share }} transition={spring} />
+      <div className="tone-bar" role="img" aria-label={`${positive} positif, ${negative} négatif`}>
+        <motion.i className="pos" initial={false} animate={{ flexGrow: positive }} transition={spring} />
+        <motion.i className="neg" initial={false} animate={{ flexGrow: negative }} transition={spring} />
       </div>
       <div className="tone-legend">
         <span className="pos">
-          <Smile size={14} /> {pct} %
+          <Smile size={14} /> {positive}
         </span>
-        {b.neutral > 0 && (
+        {neutral > 0 && (
           <span>
-            {b.neutral} neutre{b.neutral > 1 ? 's' : ''}
+            {neutral} neutre{neutral > 1 ? 's' : ''}
           </span>
         )}
         <span className="neg">
-          {100 - pct} % <Frown size={14} />
+          {negative} <Frown size={14} />
         </span>
       </div>
     </div>
