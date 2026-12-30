@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { BookOpen, Check, ChevronLeft, ChevronRight, Frown, RotateCcw, SlidersHorizontal, Smile, X } from 'lucide-react'
-import type { Card, Tone } from '../types'
+import { BookOpen, ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import type { Card } from '../types'
 import { readableParts, type Part } from '../sections'
 import { countWords, formatDuration, useStore } from '../store'
-import { SIZE, keyPoints, loadPrefs, loadSaid, savePrefs, saveSaid, type ReaderPrefs } from '../reader'
+import { SIZE, loadPrefs, loadSaid, savePrefs, saveSaid, type ReaderPrefs } from '../reader'
 import { useWakeLock } from '../wakeLock'
-import { Switch } from '../ui'
+import { ToneIcon } from './ToneIcon'
+import { ReaderPanel } from './reader/ReaderPanel'
+import { ReaderSection } from './reader/ReaderSection'
 
 /** haut d'une section, sous le titre collant du bloc qui la contient */
 const topOf = (el: HTMLElement) => el.offsetTop - 24 - (el.closest('.r-cluster')?.querySelector<HTMLElement>('.r-cluster-title')?.offsetHeight ?? 0)
@@ -29,10 +31,7 @@ export function Reader({ card }: { card: Card }) {
   const set = (patch: Partial<ReaderPrefs>) => setPrefs((p) => ({ ...p, ...patch }))
   const resize = (d: number) => setPrefs((p) => ({ ...p, size: Math.min(SIZE.max, Math.max(SIZE.min, p.size + d)) }))
 
-  const sections = useMemo(
-    () => readableParts(card.sections, prefs.spoilers),
-    [card.sections, prefs.spoilers],
-  )
+  const sections = useMemo(() => readableParts(card.sections, prefs.spoilers), [card.sections, prefs.spoilers])
   const last = sections.length - 1
   const cur = Math.max(0, Math.min(current, last))
   const left = sections.filter((s) => !said.includes(s.id)).reduce((n, s) => n + countWords(s.content), 0)
@@ -105,6 +104,12 @@ export function Reader({ card }: { card: Card }) {
     },
     [said, last, go],
   )
+
+  // options refermées : leur bouton, encore à l'écran le temps de l'animation, ne garde pas le clavier
+  useEffect(() => {
+    const el = document.activeElement as HTMLElement | null
+    if (!panel && el?.closest('.reader-panel')) el.blur()
+  }, [panel])
 
   const close = () => useStore.getState().setReader(null)
 
@@ -220,7 +225,7 @@ export function Reader({ card }: { card: Card }) {
                 {prefs.titles && owner && (
                   <h2 className="r-cluster-title">
                     {owner.title || 'Sans titre'}
-                    {prefs.tones && <ToneIcon tone={owner.tone} />}
+                    {prefs.tones && <ToneIcon tone={owner.tone} size="1.1em" />}
                     {owner.spoiler && <em>Spoiler</em>}
                   </h2>
                 )}
@@ -262,128 +267,10 @@ export function Reader({ card }: { card: Card }) {
         {panel && (
           <>
             <div className="reader-away" onClick={() => setPanel(false)} />
-            <motion.div
-              className="reader-panel"
-              initial={{ opacity: 0, y: 16, scale: 0.97 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.98 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-            >
-              <Choice
-                label="Lecture"
-                value={prefs.single}
-                options={[
-                  [false, 'Tout à la suite'],
-                  [true, 'Une par une'],
-                ]}
-                onChange={(single) => set({ single })}
-              />
-              <Choice
-                label="Interligne"
-                value={prefs.spacing}
-                options={[
-                  ['tight', 'Serré'],
-                  ['normal', 'Normal'],
-                  ['wide', 'Aéré'],
-                ]}
-                onChange={(spacing) => set({ spacing })}
-              />
-              <Choice
-                label="Fond"
-                value={prefs.paper}
-                options={[
-                  ['black', 'Noir'],
-                  ['grey', 'Gris'],
-                  ['paper', 'Papier'],
-                ]}
-                onChange={(paper) => set({ paper })}
-              />
-              <Toggle label="Titres des sections" on={prefs.titles} onChange={(titles) => set({ titles })} />
-              <Toggle label="Repères seulement" hint="Surligné, gras, sous-titres et listes" on={prefs.points} onChange={(points) => set({ points })} />
-              <Toggle label="Sections spoiler" on={prefs.spoilers} onChange={(spoilers) => set({ spoilers })} />
-              <Toggle label="Avis positif / négatif" on={prefs.tones} onChange={(tones) => set({ tones })} />
-              <p className="reader-keys">← → section · Entrée : c’est dit · + − taille · T titres · R repères</p>
-            </motion.div>
+            <ReaderPanel prefs={prefs} set={set} />
           </>
         )}
       </AnimatePresence>
     </motion.div>
-  )
-}
-
-function ReaderSection({ section: s, index, prefs, inCluster, active, said, onSaid }: { section: Part; index: number; prefs: ReaderPrefs; inCluster: boolean; active: boolean; said: boolean; onSaid: () => void }) {
-  const tone = prefs.tones ? s.tone : undefined
-  // dans un bloc à sous-blocs, titre, avis et spoiler sont indiqués une fois pour tout l'ensemble
-  const title = prefs.titles && !inCluster
-  const spoiler = s.spoiler && !(inCluster && prefs.titles)
-  return (
-    <section data-r={index} className={`r-section${said ? ' said' : ''}${active ? ' cur' : ''}${tone ? ` tone-${tone}` : ''}${s.group && inCluster ? ' item' : ''}`}>
-      {(title || spoiler) && (
-        <h2>
-          {title && (s.title || 'Sans titre')}
-          {!inCluster && <ToneIcon tone={tone} />}
-          {spoiler && <em>Spoiler</em>}
-        </h2>
-      )}
-      {s.media && (
-        <div className="r-media">
-          {s.media.poster && <img src={s.media.poster} alt="" />}
-          <div>
-            <b>{s.media.title}</b>
-            <small>{[s.media.type === 'tv' ? 'Série' : 'Film', s.media.year].filter(Boolean).join(' · ')}</small>
-          </div>
-        </div>
-      )}
-      {prefs.points ? <Points html={s.content} /> : <div className="r-body" dangerouslySetInnerHTML={{ __html: s.content }} />}
-      <button className="r-said" aria-pressed={said} onMouseDown={(e) => e.preventDefault()} onClick={onSaid}>
-        <i>
-          {s.rank && inCluster && !said ? s.rank : <Check size={14} strokeWidth={3} />}
-        </i>
-        <span>{said ? 'Dite' : 'C’est dit'}</span>
-      </button>
-    </section>
-  )
-}
-
-const ToneIcon = ({ tone }: { tone?: Tone }) => (tone === 'positive' ? <Smile size="1.1em" /> : tone === 'negative' ? <Frown size="1.1em" /> : null)
-
-function Points({ html }: { html: string }) {
-  const { points, fallback } = useMemo(() => keyPoints(html), [html])
-  return (
-    <ul className={`r-points${fallback ? ' fallback' : ''}`}>
-      {points.map((p, i) => (
-        <li key={i}>
-          {p}
-          {fallback && ' …'}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function Choice<T extends string | boolean>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div className="reader-row">
-      <span>{label}</span>
-      <div className="segmented" role="radiogroup" aria-label={label}>
-        {options.map(([v, text]) => (
-          <button key={text} role="radio" aria-checked={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function Toggle({ label, hint, on, onChange }: { label: string; hint?: string; on: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <label className="reader-row">
-      <span>
-        {label}
-        {hint && <small>{hint}</small>}
-      </span>
-      <Switch on={on} onChange={onChange} />
-    </label>
   )
 }

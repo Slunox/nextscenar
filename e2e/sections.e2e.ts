@@ -114,3 +114,15 @@ test('sous-blocs : texte seul, barre d’outils commune, avis du parent, lecture
   await expect(page.locator('.p-section')).toHaveCount(4)
   await expect(page.locator('.p-section h2')).toHaveText(['Points forts', 'Deux'])
 })
+
+test('film lié : son nom peut remplacer le titre du bloc, avec annulation', async ({ page }) => {
+  await seed(page, [{ id: 'a', title: 'Top', sections: [{ title: 'Numéro un', content: '<p>Texte.</p>', media: { type: 'movie', title: 'Dune', year: '2021' } }] }])
+  await page.locator('.kcard-title').click()
+  const title = page.locator('.section-title')
+  const use = page.getByRole('button', { name: 'Utiliser comme titre' })
+  await use.click()
+  await expect(title).toHaveValue('Dune')
+  await expect(use).toHaveCount(0)
+  await page.getByRole('button', { name: 'Annuler' }).click()
+  await expect(title).toHaveValue('Numéro un')
+})

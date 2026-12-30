@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Frown, Meh, Smile } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Tone } from '../../types'
 import { TONES } from '../../tone'
-
-const toneIcon = (t?: Tone) => (t === 'positive' ? <Smile size={16} /> : t === 'negative' ? <Frown size={16} /> : <Meh size={16} />)
+import { ToneIcon } from '../ToneIcon'
 
 /** Bouton d'avis : ouvre le choix positif / neutre / négatif */
 export function TonePick({ tone, onChange }: { tone?: Tone; onChange: (t: Tone | undefined) => void }) {
@@ -34,7 +32,7 @@ export function TonePick({ tone, onChange }: { tone?: Tone; onChange: (t: Tone |
     <div className="tone-pick" ref={box}>
       <button className={`rail-btn tone-${tone ?? 'neutral'}`} title={`Avis : ${label}`} aria-expanded={open} onClick={() => setOpen(!open)}>
         <motion.span key={tone ?? 'neutral'} initial={{ scale: 0.3, rotate: -50 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 480, damping: 16 }}>
-          {toneIcon(tone)}
+          <ToneIcon tone={tone} size={16} button />
         </motion.span>
       </button>
       <AnimatePresence>
@@ -58,7 +56,7 @@ export function TonePick({ tone, onChange }: { tone?: Tone; onChange: (t: Tone |
                   setOpen(false)
                 }}
               >
-                {toneIcon(t.id)} {t.label}
+                <ToneIcon tone={t.id} size={16} button /> {t.label}
               </button>
             ))}
           </motion.div>

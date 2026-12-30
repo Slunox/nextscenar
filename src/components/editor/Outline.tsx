@@ -2,13 +2,11 @@ import { useEffect, useRef } from 'react'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Frown, GripVertical, Plus, Smile } from 'lucide-react'
-import type { Card, Section, Tone } from '../../types'
+import { GripVertical, Plus } from 'lucide-react'
+import type { Card, Section } from '../../types'
+import { ToneIcon } from '../ToneIcon'
 import { ToneGauge } from './ToneGauge'
 import { cardWords, sectionWords, formatDuration, stripHtml, useStore } from '../../store'
-
-const ToneMark = ({ tone }: { tone?: Tone }) =>
-  tone === 'positive' ? <Smile size={13} className="tone-pos" aria-label="Positif" /> : tone === 'negative' ? <Frown size={13} className="tone-neg" aria-label="Négatif" /> : null
 
 /* ---------------- Plan (réordonnable) ---------------- */
 function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: boolean; onGo: (target?: string) => void }) {
@@ -35,7 +33,7 @@ function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: bo
         <span className="t" style={s.spoiler ? { color: 'var(--red)' } : undefined}>
           {i + 1}. {s.title || 'Sans titre'}
         </span>
-        <ToneMark tone={s.tone} />
+        <ToneIcon tone={s.tone} size={13} />
         <span className="w">{w || ''}</span>
       </button>
       {!!s.items?.length && (

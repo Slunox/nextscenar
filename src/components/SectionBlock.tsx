@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import type { Editor } from '@tiptap/react'
-import { ChevronDown, ChevronUp, Film, Plus, Trash2, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Film, Plus, Trash2 } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import type { Section } from '../types'
 import { formatDuration, sectionWords, uid, useStore } from '../store'
 import { toast } from '../notify'
 import { ConflictBanner } from './ConflictBanner'
+import { SectionMedia } from './editor/SectionMedia'
 import { SectionRail } from './editor/SectionRail'
 import { Inserter } from './editor/Inserter'
 import { TextEditor } from './editor/TextEditor'
@@ -36,7 +37,6 @@ export function SectionBlock({
   const remove = useStore((s) => s.removeSection)
   const wpm = useStore((s) => s.settings.wpm)
   const words = sectionWords(section)
-  const m = section.media
   const items = section.items ?? []
 
   // texte où l'on écrit : la barre d'outils de la section agit dessus
@@ -105,7 +105,7 @@ export function SectionBlock({
           <button className="btn ghost sm icon" title="Descendre" disabled={index === total - 1} onClick={() => onMove(1)}>
             <ChevronDown size={15} />
           </button>
-          {!m && !section.mediaSlot && (
+          {!section.media && !section.mediaSlot && (
             <button className="btn ghost sm icon" title="Lier un film / une série" onClick={onPickMedia}>
               <Film size={15} />
             </button>
@@ -118,33 +118,7 @@ export function SectionBlock({
       <ConflictBanner section={section} onResolve={(patch) => update(cardId, section.id, patch)} />
       {section.hint && <div className="section-hint">{section.hint}</div>}
 
-      {(m || section.mediaSlot) && (
-        <div className="section-media">
-          {m ? (
-            <div className="mini-media">
-              <div className="p" style={m.poster ? { backgroundImage: `url("${m.poster}")` } : undefined} />
-              <div className="grow">
-                <b>{m.title}</b>
-                <small>
-                  {[m.type === 'tv' ? 'Série' : 'Film', m.year, m.type === 'tv' && m.seasons ? `${m.seasons} saisons` : null, m.genres?.slice(0, 2).join(', ')]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
-              </div>
-              <button className="btn ghost sm" onClick={onPickMedia}>
-                Changer
-              </button>
-              <button className="btn ghost sm icon" title="Retirer" onClick={() => update(cardId, section.id, { media: undefined })}>
-                <X size={14} />
-              </button>
-            </div>
-          ) : (
-            <button className="link-media" onClick={onPickMedia}>
-              <Film size={15} /> Lier un film ou une série (TMDB)
-            </button>
-          )}
-        </div>
-      )}
+      <SectionMedia cardId={cardId} section={section} onPick={onPickMedia} />
 
       {active && <EditorToolbar key={active.id} id={active.id} editor={active.editor} ids={ids} />}
       <TextEditor main id={section.id} content={section.content} placeholder={section.hint} onChange={(content) => update(cardId, section.id, { content })} onActive={onActive} />
