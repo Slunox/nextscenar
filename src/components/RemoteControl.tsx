@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ChevronsLeft, ChevronsRight, Minus, Pause, Play, Plus, RotateCcw, Smartphone, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { leftover, liveHost, publishHost, sendCommand, useRemote, type RemoteCmd, type RemoteHost } from '../remote'
 import { useStore } from '../store'
+import { useWakeLock } from '../wakeLock'
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
@@ -62,6 +63,7 @@ export function RemoteControl() {
 }
 
 function Pad({ host, onClose }: { host: RemoteHost; onClose: () => void }) {
+  useWakeLock()
   const elapsed = useClock(host)
   const cmd = (c: RemoteCmd) => () => {
     navigator.vibrate?.(15)

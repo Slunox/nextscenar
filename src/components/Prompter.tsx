@@ -24,6 +24,7 @@ import {
 import type { Card } from '../types'
 import { countWords, formatDuration, uid, useStore } from '../store'
 import { useIsMobile } from '../useMobile'
+import { useWakeLock } from '../wakeLock'
 import { toast } from '../notify'
 import { HEARTBEAT_MS, deviceId, publishHost, useRemote, type RemoteCmd } from '../remote'
 import { dictationSupported, startDictation, stopDictation, useDictation } from '../dictation'
@@ -43,6 +44,7 @@ interface Summary {
 }
 
 export function Prompter({ card }: { card: Card }) {
+  useWakeLock()
   const settings = useStore((s) => s.settings)
   const updateSettings = useStore((s) => s.updateSettings)
   const close = () => {
