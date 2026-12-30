@@ -174,7 +174,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (panel || document.querySelector('.scrim.top')) return
+      if (panel || document.querySelector('.scrim.top, .tv-menu')) return
       e.preventDefault()
       e.stopPropagation()
       if (adding) setAdding(null)
@@ -249,7 +249,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
               {/* gardé en place d'un onglet à l'autre : les textes ne sont pas rechargés */}
               <div hidden={tab !== 'model'}>
                 <TplContext value={ctx}>
-                  <TemplateText single id={`${t.id}-name`} value={t.title} label="Titre des fiches créées" placeholder="Titre des fiches créées (vide : tu le saisis à chaque fois)" className="tpl-title" onChange={(title) => change((c) => ({ ...c, title }))} />
+                  <TemplateText single id={`${t.id}-name`} value={t.title} label="Titre des fiches créées" placeholder="Titre des fiches (facultatif)" className="tpl-title" onChange={(title) => change((c) => ({ ...c, title }))} />
                   <div className="tpl-vars">
                     <b>Variables</b>
                     {t.vars.map((v) => (

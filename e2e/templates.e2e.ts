@@ -75,6 +75,13 @@ test('variables : « / » insère, crée et insère ; renommer se voit partout ;
   await expect(text.locator('.tv-chip')).toHaveText('Nombre')
   await expect(page.locator('.tpl-side .cp-item').first()).toContainText('Voici mon top 5')
 
+  // Échap ferme la liste, pas l'éditeur
+  await page.keyboard.type('/')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu', { name: 'Insérer une variable' })).toHaveCount(0)
+  await page.keyboard.press('Backspace')
+  await expect(page.locator('.tpl-editor')).toHaveCount(1)
+
   // création depuis le menu
   await page.keyboard.type('avec /')
   await page.getByRole('menuitem', { name: 'Nouvelle variable' }).click()
