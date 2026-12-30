@@ -174,7 +174,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (document.querySelector('.tpl-editor .scrim')) return
+      if (panel || document.querySelector('.scrim.top')) return
       e.preventDefault()
       e.stopPropagation()
       if (adding) setAdding(null)
@@ -182,7 +182,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [adding, onClose])
+  }, [adding, panel, onClose])
 
   const n = expand(t, values).length
   const count = `${n} bloc${n > 1 ? 's' : ''}`

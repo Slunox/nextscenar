@@ -227,3 +227,31 @@ button.tv-chip:hover { transform: translateY(-1px); box-shadow: inset 0 0 0 1.5p
   .tpl-try { flex-direction: column; align-items: stretch; gap: 5px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: reduce) { .cp-item { animation: none; } }
+
+/* ---------- Création d'une fiche et changement des réponses ---------- */
+.nc { margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.nc-form { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.nc-form .field { margin: 0; }
+.nc-side { min-width: 0; max-height: min(58vh, 560px); overflow-y: auto; padding: 14px 12px; border-radius: 18px; border: 1px solid var(--line); background: rgba(var(--ink),.02); }
+.nc-side h4 { display: flex; justify-content: space-between; margin: 0 4px 12px; font: 600 14px var(--display); }
+.nc-side h4 span { font: 500 12.5px var(--font); color: var(--muted); }
+.nc-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.q { display: grid; gap: 10px; justify-items: start; }
+.q .vi, .q .vi-text { width: 100%; }
+.q-error { font-size: 13px; font-weight: 600; color: var(--red); }
+.q.missing .input, .q.missing .segmented, .q.missing .vi-media { border-color: var(--red); }
+.aj-warn { display: grid; gap: 10px; justify-items: start; padding: 14px; border-radius: 14px; background: rgba(255,181,71,.09); border: 1px solid rgba(255,181,71,.38); }
+.aj-warn p { margin: 0; }
+.aj-title { display: block; margin: 0 4px 10px; font: 600 16px var(--display); }
+.aj-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.aj-list li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 11px; font-weight: 600; font-size: 14px; background: rgba(var(--ink),.035); border: 1px solid var(--line); }
+.aj-list li span { min-width: 0; overflow-wrap: anywhere; }
+.aj-list li em { flex: none; font-size: 12px; font-style: normal; color: var(--muted); }
+.aj-list li.new { border-color: color-mix(in srgb, var(--green) 45%, transparent); background: color-mix(in srgb, var(--green) 9%, transparent); }
+.nc-side .hint { margin: 10px 4px 0; }
+.tpl-links { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 760px) {
+  .nc { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .nc-side { max-height: none; }
+  .nc-foot { position: sticky; bottom: 0; z-index: 1; margin-inline: -16px; margin-bottom: -16px; padding: 12px 16px; background: var(--panel-solid); border-top: 1px solid var(--line); }
+}

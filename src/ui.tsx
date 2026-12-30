@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useToasts } from './notify'
@@ -72,18 +72,22 @@ export function Modal({ children, onClose, width, side, top }: { children: React
   useLayoutEffect(() => {
     close.current = onClose
   })
+  // une fenêtre en train de disparaître ne retient plus Échap
+  const present = useIsPresent()
   useEffect(() => {
+    if (!present) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      const scrims = document.querySelectorAll('.scrim')
-      if (scrims[scrims.length - 1] !== ref.current) return
+      // l'éditeur de modèle s'ouvre par-dessus la bibliothèque et gère lui-même Échap
+      const layers = document.querySelectorAll('.scrim, .tpl-editor')
+      if (layers[layers.length - 1] !== ref.current) return
       e.preventDefault()
       e.stopPropagation()
       close.current()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
+  }, [present])
   const ref = useRef<HTMLDivElement>(null)
   return (
     <motion.div
