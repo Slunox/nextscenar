@@ -1,5 +1,5 @@
 import type { Card } from './types'
-import { countWords, formatDuration } from './store'
+import { cardWords, formatDuration, sectionWords } from './store'
 import { getCategory, getStatus } from './templates'
 import { timecode } from './youtube'
 
@@ -19,7 +19,7 @@ export function printScript(card: Card, wpm: number) {
     return n
   }
 
-  const words = card.sections.reduce((n, s) => n + countWords(s.content), 0)
+  const words = cardWords(card)
   const cat = getCategory(card.categoryId)
   root.append(el('h1', card.title))
   const meta = [
@@ -34,8 +34,8 @@ export function printScript(card: Card, wpm: number) {
 
   let t = 0
   for (const s of card.sections) {
-    const n = countWords(s.content)
-    if (!n && !s.media) continue
+    const n = sectionWords(s)
+    if (!n && !s.media && !s.items?.length) continue
     const sec = el('section')
     const h = el('h2', s.title + (s.spoiler ? ' — spoiler' : ''))
     h.append(el('span', `${timecode(t)} · ≈ ${formatDuration(n, wpm)}`, 'print-time'))
@@ -44,6 +44,11 @@ export function printScript(card: Card, wpm: number) {
     // le texte des sections vient de l'éditeur de l'appli (HTML de TipTap)
     body.innerHTML = s.content
     sec.append(body)
+    s.items?.forEach((i) => {
+      const sub = el('div', undefined, 'print-body')
+      sub.innerHTML = i.content
+      sec.append(el('h3', i.title), sub)
+    })
     root.append(sec)
     t += (n / wpm) * 60
   }

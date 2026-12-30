@@ -1,5 +1,6 @@
 import type { Card } from './types'
-import { countWords, stripHtml } from './store'
+import { textParts } from './sections'
+import { sectionWords, stripHtml } from './store'
 
 /**
  * Description YouTube : accroche, chapitres avec leurs horodatages (estimés d'après le débit
@@ -16,11 +17,11 @@ export const timecode = (s: number) => {
 }
 
 export function youtubeDescription(card: Card, wpm: number) {
-  const parts = card.sections.filter((s) => countWords(s.content) > 0)
+  const parts = card.sections.filter((s) => sectionWords(s) > 0)
   const chapters: { at: number; title: string; length: number }[] = []
   let t = 0
   for (const s of parts) {
-    const length = (countWords(s.content) / wpm) * 60
+    const length = (sectionWords(s) / wpm) * 60
     chapters.push({ at: t, title: s.title.trim() || 'Sans titre', length })
     t += length
   }
@@ -30,7 +31,7 @@ export function youtubeDescription(card: Card, wpm: number) {
   if (short.length) warnings.push(`Chapitres de moins de 10 s (ignorés par YouTube) : ${short.map((c) => `« ${c.title} »`).join(', ')}.`)
 
   // accroche : le début de la première section, en une phrase ou deux
-  const first = parts[0] ? stripHtml(parts[0].content).replace(/\s+/g, ' ').trim() : ''
+  const first = parts[0] ? stripHtml(textParts(parts.slice(0, 1)).map((x) => x.content).join(' ')).replace(/\s+/g, ' ').trim() : ''
   const hook = first.length > 220 ? first.slice(0, first.lastIndexOf(' ', 220)) + '…' : first
   const m = card.media
   const lines: string[] = []

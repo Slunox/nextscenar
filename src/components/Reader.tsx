@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BookOpen, Check, ChevronLeft, ChevronRight, Frown, RotateCcw, SlidersHorizontal, Smile, X } from 'lucide-react'
-import type { Card, Section } from '../types'
+import type { Card } from '../types'
+import { readableParts, type Part } from '../sections'
 import { countWords, formatDuration, useStore } from '../store'
 import { SIZE, keyPoints, loadPrefs, loadSaid, savePrefs, saveSaid, type ReaderPrefs } from '../reader'
 import { useWakeLock } from '../wakeLock'
@@ -26,7 +27,7 @@ export function Reader({ card }: { card: Card }) {
   const resize = (d: number) => setPrefs((p) => ({ ...p, size: Math.min(SIZE.max, Math.max(SIZE.min, p.size + d)) }))
 
   const sections = useMemo(
-    () => card.sections.filter((s) => (prefs.spoilers || !s.spoiler) && (countWords(s.content) > 0 || s.media)),
+    () => readableParts(card.sections, prefs.spoilers),
     [card.sections, prefs.spoilers],
   )
   const last = sections.length - 1
@@ -94,7 +95,7 @@ export function Reader({ card }: { card: Card }) {
   }, [prefs.size, prefs.spacing, prefs.single, prefs.titles, prefs.points])
 
   const toggleSaid = useCallback(
-    (s: Section, i: number) => {
+    (s: Part, i: number) => {
       const was = said.includes(s.id)
       setSaid(was ? said.filter((x) => x !== s.id) : [...said, s.id])
       if (!was && i < last) go(i + 1)
@@ -292,13 +293,18 @@ export function Reader({ card }: { card: Card }) {
   )
 }
 
-function ReaderSection({ section: s, index, prefs, active, said, onSaid }: { section: Section; index: number; prefs: ReaderPrefs; active: boolean; said: boolean; onSaid: () => void }) {
+function ReaderSection({ section: s, index, prefs, active, said, onSaid }: { section: Part; index: number; prefs: ReaderPrefs; active: boolean; said: boolean; onSaid: () => void }) {
   const tone = prefs.tones ? s.tone : undefined
+  const empty = countWords(s.content) === 0
+  // le titre d'un sous-bloc est un repère à lui seul
+  const title = prefs.titles || (!!s.group && (prefs.points || empty))
   return (
-    <section data-r={index} className={`r-section${said ? ' said' : ''}${active ? ' cur' : ''}${tone ? ` tone-${tone}` : ''}`}>
-      {(prefs.titles || s.spoiler) && (
+    <section data-r={index} className={`r-section${said ? ' said' : ''}${active ? ' cur' : ''}${tone ? ` tone-${tone}` : ''}${s.group ? ' item' : ''}`}>
+      {/* section du sous-bloc : rappelée quand rien d'autre à l'écran ne la nomme */}
+      {s.group && prefs.titles && (s.lead || prefs.single) && <p className="r-group">{s.group}</p>}
+      {(title || s.spoiler) && (
         <h2>
-          {prefs.titles && (s.title || 'Sans titre')}
+          {title && (s.title || 'Sans titre')}
           {tone === 'positive' && <Smile size="1.1em" />}
           {tone === 'negative' && <Frown size="1.1em" />}
           {s.spoiler && <em>Spoiler</em>}
@@ -313,7 +319,7 @@ function ReaderSection({ section: s, index, prefs, active, said, onSaid }: { sec
           </div>
         </div>
       )}
-      {prefs.points ? <Points html={s.content} /> : <div className="r-body" dangerouslySetInnerHTML={{ __html: s.content }} />}
+      {empty ? null : prefs.points ? <Points html={s.content} /> : <div className="r-body" dangerouslySetInnerHTML={{ __html: s.content }} />}
       <button className="r-said" aria-pressed={said} onMouseDown={(e) => e.preventDefault()} onClick={onSaid}>
         <i>
           <Check size={14} strokeWidth={3} />

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Card } from './types'
 import { stripHtml } from './store'
+import { textParts } from './sections'
 
 /**
  * Recherche plein texte : sans tenir compte des accents ni des majuscules, tous les mots
@@ -29,7 +30,7 @@ const cache = new WeakMap<Card, string>()
 export function haystack(c: Card) {
   let s = cache.get(c)
   if (s === undefined) {
-    s = fold([c.title, c.media?.title ?? '', c.media?.originalTitle ?? '', c.tags.join(' '), ...c.sections.map((x) => `${x.title}\n${stripHtml(x.content)}`)].join('\n')).text
+    s = fold([c.title, c.media?.title ?? '', c.media?.originalTitle ?? '', c.tags.join(' '), ...textParts(c.sections).map((x) => `${x.title}\n${stripHtml(x.content)}`)].join('\n')).text
     cache.set(c, s)
   }
   return s
@@ -51,7 +52,7 @@ export interface Snippet {
 /** extrait du script autour du premier mot trouvé (rien si le mot n'est que dans le titre) */
 export function snippet(c: Card, words: string[], radius = 48): Snippet | null {
   if (!words.length || fold(c.title).text.includes(words[0])) return null
-  for (const s of c.sections) {
+  for (const s of textParts(c.sections)) {
     const text = stripHtml(s.content).replace(/\s+/g, ' ').trim()
     const f = fold(text)
     const at = f.text.indexOf(words[0])

@@ -116,7 +116,8 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
     }
   }, [card.sections.length, mobile])
 
-  const goTo = (id: string) => {
+  /** saute à une section, ou à l'un de ses sous-blocs (target) */
+  const goTo = (id: string, target = id) => {
     jump.current = id
     setActive(id)
     if (mobile && tab !== 'script') {
@@ -126,10 +127,11 @@ export function CardEditor({ card, onOpenSettings }: { card: Card; onOpenSetting
       // sont encore en cours d'animation et fausseraient scrollIntoView
       requestAnimationFrame(() => {
         const el = document.getElementById(`sec-${id}`)
+        const sub = target === id ? null : document.getElementById(`sec-${target}`)
         const g = grid.current
-        if (el && g) g.scrollTop = el.offsetTop - g.offsetTop - 8
+        if (el && g) g.scrollTop = el.offsetTop - g.offsetTop - 8 + (sub ? sub.offsetTop - 40 : 0)
       })
-    } else document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    } else document.getElementById(`sec-${target}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     // déjà à la bonne place : pas de défilement, donc pas de fin de défilement
     setTimeout(() => {
       if (jump.current === id) jump.current = null

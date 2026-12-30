@@ -3,14 +3,17 @@ import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type D
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Frown, GripVertical, Plus, Smile } from 'lucide-react'
-import type { Card, Section } from '../../types'
+import type { Card, Section, Tone } from '../../types'
 import { ToneGauge } from './ToneGauge'
-import { cardWords, countWords, formatDuration, useStore } from '../../store'
+import { cardWords, sectionWords, formatDuration, useStore } from '../../store'
+
+const ToneMark = ({ tone }: { tone?: Tone }) =>
+  tone === 'positive' ? <Smile size={13} className="tone-pos" aria-label="Positif" /> : tone === 'negative' ? <Frown size={13} className="tone-neg" aria-label="Négatif" /> : null
 
 /* ---------------- Plan (réordonnable) ---------------- */
-function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: boolean; onGo: () => void }) {
+function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: boolean; onGo: (target?: string) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: s.id })
-  const w = countWords(s.content)
+  const w = sectionWords(s)
   const btn = useRef<HTMLButtonElement>(null)
   // garde la section active visible dans le plan (sans faire défiler le reste de la page)
   useEffect(() => {
@@ -24,7 +27,7 @@ function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: bo
   }, [active])
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}>
-      <button ref={btn} className={`outline-item${active ? ' active' : ''}${isDragging ? ' dragging' : ''}`} onClick={onGo}>
+      <button ref={btn} className={`outline-item${active ? ' active' : ''}${isDragging ? ' dragging' : ''}`} onClick={() => onGo()}>
         <span className="grip" {...attributes} {...listeners} onClick={(e) => e.stopPropagation()}>
           <GripVertical size={13} />
         </span>
@@ -32,10 +35,16 @@ function OutlineItem({ s, i, active, onGo }: { s: Section; i: number; active: bo
         <span className="t" style={s.spoiler ? { color: 'var(--red)' } : undefined}>
           {i + 1}. {s.title || 'Sans titre'}
         </span>
-        {s.tone === 'positive' && <Smile size={13} className="tone-pos" aria-label="Positif" />}
-        {s.tone === 'negative' && <Frown size={13} className="tone-neg" aria-label="Négatif" />}
+        {/* avec des sous-blocs, ce sont eux qui portent l'avis */}
+        {!s.items?.length && <ToneMark tone={s.tone} />}
         <span className="w">{w || ''}</span>
       </button>
+      {s.items?.map((i) => (
+        <button key={i.id} className="outline-sub" onClick={() => onGo(i.id)}>
+          <span className="t">{i.title || 'Sans titre'}</span>
+          <ToneMark tone={i.tone} />
+        </button>
+      ))}
     </div>
   )
 }
@@ -49,7 +58,7 @@ export function Outline({
 }: {
   card: Card
   active?: string
-  onGo: (id: string) => void
+  onGo: (id: string, target?: string) => void
   onReorder: (a: number, b: number) => void
   onAdd?: () => void
 }) {
@@ -63,7 +72,7 @@ export function Outline({
     )
   }
   const spoilers = card.sections.filter((s) => s.spoiler)
-  const spoilWords = spoilers.reduce((n, s) => n + countWords(s.content), 0)
+  const spoilWords = spoilers.reduce((n, s) => n + sectionWords(s), 0)
   const total = cardWords(card)
   return (
     <nav className="outline">
@@ -72,7 +81,7 @@ export function Outline({
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onEnd}>
         <SortableContext items={card.sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
           {card.sections.map((s, i) => (
-            <OutlineItem key={s.id} s={s} i={i} active={active === s.id} onGo={() => onGo(s.id)} />
+            <OutlineItem key={s.id} s={s} i={i} active={active === s.id} onGo={(target) => onGo(s.id, target)} />
           ))}
         </SortableContext>
       </DndContext>

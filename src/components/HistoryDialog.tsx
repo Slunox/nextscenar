@@ -92,6 +92,12 @@ export function HistoryDialog({ card, onClose }: { card: Card; onClose: () => vo
                   <section key={s.id}>
                     <h4>{s.title}</h4>
                     <div dangerouslySetInnerHTML={{ __html: s.content || '<p class="muted"><em>(vide)</em></p>' }} />
+                    {s.items?.map((i) => (
+                      <div key={i.id} className="history-sub">
+                        <h5>{i.title}</h5>
+                        <div dangerouslySetInnerHTML={{ __html: i.content }} />
+                      </div>
+                    ))}
                   </section>
                 ))}
               </div>

@@ -23,12 +23,16 @@ export function parseBackup(text: string, now = Date.now()): { cards: Card[]; sk
       skipped++
       continue
     }
-    const sections = (Array.isArray(c.sections) ? c.sections : []).filter(isObj).map((s) => ({
-      ...s,
-      id: str(s.id) || uid(),
-      title: str(s.title, 'Section'),
-      content: str(s.content),
-    }))
+    const sections = (Array.isArray(c.sections) ? c.sections : []).filter(isObj).map((s) => {
+      const items = (Array.isArray(s.items) ? s.items : []).filter(isObj).map((i) => ({ ...i, id: str(i.id) || uid(), title: str(i.title), content: str(i.content) }))
+      return {
+        ...s,
+        id: str(s.id) || uid(),
+        title: str(s.title, 'Section'),
+        content: str(s.content),
+        items: items.length ? items : undefined,
+      }
+    })
     const checklist = (Array.isArray(c.checklist) ? c.checklist : []).filter(isObj).map((i) => ({ id: str(i.id) || uid(), text: str(i.text), done: i.done === true }))
     const takes = (Array.isArray(c.takes) ? c.takes : [])
       .filter(isObj)

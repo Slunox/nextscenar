@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react'
 import type { Card } from '../types'
+import { readableParts } from '../sections'
 import { countWords, formatDuration, uid, useStore } from '../store'
 import { useIsMobile } from '../useMobile'
 import { useWakeLock } from '../wakeLock'
@@ -111,7 +112,7 @@ export function Prompter({ card }: { card: Card }) {
   const mobile = useIsMobile()
   const shown = mobile ? Math.max(20, Math.round(font * 0.55)) : font
   const sections = useMemo(
-    () => card.sections.filter((s) => (withSpoilers || !s.spoiler) && (countWords(s.content) > 0 || s.media)),
+    () => readableParts(card.sections, withSpoilers),
     [card.sections, withSpoilers],
   )
   const totalWords = sections.reduce((n, s) => n + countWords(s.content), 0)
@@ -464,6 +465,7 @@ export function Prompter({ card }: { card: Card }) {
             <section key={s.id} data-p={i} className={`p-section${s.spoiler ? ' spoiler' : ''}`} style={{ opacity: i === current ? 1 : 0.42 }}>
               <h2>
                 {s.spoiler && '⚠️ '}
+                {s.lead && `${s.group} · `}
                 {s.title}
               </h2>
               {s.media && (

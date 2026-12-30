@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { Card, MediaInfo, Section, StatusId } from './types'
+import type { Card, MediaInfo, Section, SubSection, StatusId } from './types'
 import { getCategory } from './templates'
 import type { ThemePref } from './theme'
 import { markActivity } from './stats'
@@ -38,6 +38,9 @@ interface State {
   moveCard: (id: string, status: StatusId, overId?: string | null) => void
   reorderCard: (id: string, overId: string) => void
   updateSection: (cardId: string, sectionId: string, patch: Partial<Section>) => void
+  /** modifie la liste des sous-blocs d'une section */
+  setItems: (cardId: string, sectionId: string, change: (items: SubSection[]) => SubSection[]) => void
+  updateItem: (cardId: string, sectionId: string, itemId: string, patch: Partial<SubSection>) => void
   /** après la section donnée, au début (null) ou à la fin ; renvoie l'id de la nouvelle */
   addSection: (cardId: string, afterId?: string | null) => string
   removeSection: (cardId: string, sectionId: string) => void
@@ -127,7 +130,7 @@ export const useStore = create<State>()(
           createdAt: now,
           updatedAt: now,
         }
-        copy.sections = copy.sections.map((s) => ({ ...s, id: uid() }))
+        copy.sections = copy.sections.map((s) => ({ ...s, id: uid(), items: s.items?.map((i) => ({ ...i, id: uid() })) }))
         set((st) => {
           const idx = st.cards.findIndex((c) => c.id === id)
           const cards = [...st.cards]
@@ -176,6 +179,24 @@ export const useStore = create<State>()(
               : c,
           ),
         }))
+      },
+
+      setItems: (cardId, sectionId, change) =>
+        set((st) => ({
+          cards: st.cards.map((c) => {
+            if (c.id !== cardId) return c
+            const sections = c.sections.map((s) => {
+              if (s.id !== sectionId) return s
+              const items = change(s.items ?? [])
+              return { ...s, items: items.length ? items : undefined }
+            })
+            return touch({ ...c, sections })
+          }),
+        })),
+
+      updateItem: (cardId, sectionId, itemId, patch) => {
+        if (patch.content !== undefined) markActivity()
+        get().setItems(cardId, sectionId, (items) => items.map((i) => (i.id === itemId ? { ...i, ...patch } : i)))
       },
 
       addSection: (cardId, afterId) => {
@@ -268,7 +289,9 @@ export const countWords = (html: string) => {
   return t ? t.split(/\s+/).length : 0
 }
 
-export const cardWords = (c: Card) => c.sections.reduce((n, s) => n + countWords(s.content), 0)
+/** mots d'une section, sous-blocs compris */
+export const sectionWords = (s: Section) => (s.items ?? []).reduce((n, i) => n + countWords(i.content), countWords(s.content))
+export const cardWords = (c: Card) => c.sections.reduce((n, s) => n + sectionWords(s), 0)
 
 export const formatDuration = (words: number, wpm: number) => {
   const secs = Math.round((words / Math.max(60, wpm)) * 60)
@@ -279,7 +302,7 @@ export const formatDuration = (words: number, wpm: number) => {
 
 export const cardProgress = (c: Card) => {
   if (!c.sections.length) return 0
-  const filled = c.sections.filter((s) => countWords(s.content) >= 5).length
+  const filled = c.sections.filter((s) => sectionWords(s) >= 5).length
   return filled / c.sections.length
 }
 

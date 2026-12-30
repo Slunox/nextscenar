@@ -10,6 +10,7 @@
  * perdu, l'autre version est gardée dans `conflict` pour que l'utilisateur choisisse.
  */
 import type { Card, ChecklistItem, Section } from './types'
+import { textParts } from './sections'
 
 /** Égalité profonde, indépendante de l'ordre des clés et des champs undefined */
 export function same(a: unknown, b: unknown): boolean {
@@ -93,6 +94,10 @@ function mergeSection(b: Section | undefined, l: Section, r: Section, tie: 'loca
     merged.conflict = { content: rc, at }
   }
   if (!merged.tone) delete merged.tone
+  // sous-blocs : fusionnés un par un, comme les sections
+  const items = mergeList(base.items ?? [], l.items ?? [], r.items ?? [], (x, a, c) => mergeSection(x, a, c, tie, at))
+  if (items.length) merged.items = items
+  else delete merged.items
   // un conflit déjà signalé d'un côté reste signalé tant que personne ne l'a réglé
   merged.conflict ??= pick(base.conflict, l.conflict, r.conflict, tie)
   if (!merged.conflict) delete merged.conflict
@@ -123,4 +128,4 @@ export function mergeCards(base: Card | null, local: Card, remote: Card, now = D
   return card
 }
 
-export const hasConflict = (c: Card) => c.sections.some((s) => s.conflict)
+export const hasConflict = (c: Card) => textParts(c.sections).some((s) => s.conflict)

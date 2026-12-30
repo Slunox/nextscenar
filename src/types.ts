@@ -38,6 +38,15 @@ export interface MediaInfo {
 /** avis porté par une section ; absent : neutre */
 export type Tone = 'positive' | 'negative'
 
+/** sous-bloc d'une section (un point fort, une anecdote…) ; un seul niveau */
+export interface SubSection {
+  id: string
+  title: string
+  content: string // HTML (TipTap)
+  tone?: Tone
+  conflict?: { content: string; at: number }
+}
+
 export interface Section {
   id: string
   title: string
@@ -47,6 +56,7 @@ export interface Section {
   hint?: string
   media?: MediaInfo
   mediaSlot?: boolean
+  items?: SubSection[]
   collapsed?: boolean
   /** texte écrit en parallèle sur un autre appareil, en attente d'un choix */
   conflict?: { content: string; at: number }

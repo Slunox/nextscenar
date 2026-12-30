@@ -1,19 +1,17 @@
 import { useState } from 'react'
 import { GitMerge } from 'lucide-react'
-import type { Section } from '../types'
-import { useStore } from '../store'
+import type { SubSection } from '../types'
 
 /**
  * Section écrite en parallèle sur deux appareils : on montre l'autre version
  * et on laisse choisir (rien n'est perdu tant qu'on n'a pas choisi).
  */
-export function ConflictBanner({ cardId, section }: { cardId: string; section: Section }) {
-  const update = useStore((s) => s.updateSection)
+export function ConflictBanner({ section, onResolve }: { section: SubSection; onResolve: (patch: Partial<SubSection>) => void }) {
   const [open, setOpen] = useState(false)
   const c = section.conflict
   if (!c) return null
   const when = new Date(c.at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })
-  const resolve = (content: string) => update(cardId, section.id, { content, conflict: undefined })
+  const resolve = (content: string) => onResolve({ content, conflict: undefined })
 
   return (
     <div className="conflict">
