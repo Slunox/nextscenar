@@ -304,7 +304,15 @@ function ReaderSection({ section: s, index, prefs, active, said, onSaid }: { sec
           {s.spoiler && <em>Spoiler</em>}
         </h2>
       )}
-      {s.media && <p className="r-media">🎬 {[s.media.title, s.media.year].filter(Boolean).join(' · ')}</p>}
+      {s.media && (
+        <div className="r-media">
+          {s.media.poster && <img src={s.media.poster} alt="" />}
+          <div>
+            <b>{s.media.title}</b>
+            <small>{[s.media.type === 'tv' ? 'Série' : 'Film', s.media.year].filter(Boolean).join(' · ')}</small>
+          </div>
+        </div>
+      )}
       {prefs.points ? <Points html={s.content} /> : <div className="r-body" dangerouslySetInnerHTML={{ __html: s.content }} />}
       <button className="r-said" aria-pressed={said} onMouseDown={(e) => e.preventDefault()} onClick={onSaid}>
         <i>

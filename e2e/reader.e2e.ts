@@ -6,7 +6,7 @@ const card = {
   title: 'Arcane',
   sections: [
     { title: 'Accroche', content: `<p>Une <mark>idée forte</mark> pour commencer.</p>${para(6)}` },
-    { title: 'La musique', content: '<p>Elle porte tout. Le reste suit.</p>', tone: 'positive' },
+    { title: 'La musique', content: '<p>Elle porte tout. Le reste suit.</p>', tone: 'positive', media: { type: 'tv', title: 'Arcane', year: '2021', poster: '/pwa-192x192.png' } },
     { title: 'La fin', content: '<p>Il meurt.</p>', spoiler: true, tone: 'negative' },
     { title: 'Verdict', content: '<p>Huit sur dix.</p>' },
     { title: 'Pas encore écrite', content: '' },
@@ -23,6 +23,7 @@ const option = (page: Page, name: string) => page.locator('.reader-row', { hasTe
 test('lecture : taille, titres, repères et spoilers, gardés d’une fois sur l’autre', async ({ page }) => {
   await open(page)
   await expect(page.locator('.r-section')).toHaveCount(4) // la section vide n'encombre pas
+  await expect(page.locator('.r-section').nth(1).locator('.r-media img')).toBeVisible()
   await page.getByTitle('Texte plus grand (+)').click()
   await page.keyboard.press('+')
   await expect(page.locator('.reader-text')).toHaveCSS('font-size', '28px')
