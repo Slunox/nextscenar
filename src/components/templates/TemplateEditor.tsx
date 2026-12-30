@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
-import { Check, FilePlus, Film, PanelRightClose, PanelRightOpen, Plus, Repeat, Split, Undo2 } from 'lucide-react'
+import { Check, FilePlus, Film, PanelRightClose, PanelRightOpen, Plus, Repeat, Split, Undo2, X } from 'lucide-react'
 import type { Template, TemplateBlock, TemplateVar, Values, VarType } from '../../types'
 import { useStore } from '../../store'
 import { uid } from '../../uid'
-import { toast } from '../../notify'
+import { toast, useToasts } from '../../notify'
+import { useLibrary, type Draft } from '../../library'
+import { Modal } from '../../ui'
 import { findTemplate, VAR_COLORS } from '../../templates'
 import { FILM, MAX_VARS, RANK, blockName, defaultValues, ensureFilm, expand, removeVar, saveVar, setFilm, varToken, varUses } from '../../variables'
 import { useIsMobile } from '../../useMobile'
@@ -39,15 +41,21 @@ const NEW_BLOCKS: { id: NewBlock; label: string; Icon: typeof FilePlus }[] = [
 
 /** Éditeur de modèle : la page est la fiche elle-même, avec ses variables en pastilles */
 export default function TemplateEditor({ id, onClose }: { id: string; onClose: () => void }) {
-  const t = useStore((s) => findTemplate(id, s.templates))
-  // supprimé depuis un autre appareil pendant l'édition
+  // on travaille sur une copie : la bibliothèque ne change qu'en enregistrant
+  const [start] = useState(() => {
+    const draft = useLibrary.getState().draft
+    return { draft, t: draft?.template ?? findTemplate(id, useStore.getState().templates) }
+  })
   useEffect(() => {
-    if (!t) onClose()
-  }, [t, onClose])
-  return t ? <Editor t={t} onClose={onClose} /> : null
+    if (!start.t) onClose()
+  }, [start, onClose])
+  return start.t ? <Editor start={start.t} draft={start.draft} onClose={onClose} /> : null
 }
 
-function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
+function Editor({ start, draft, onClose }: { start: Template; draft: Draft | null; onClose: () => void }) {
+  const [t, setT] = useState(start)
+  const live = useRef(start)
+  const [asking, setAsking] = useState(false)
   const mobile = useIsMobile()
   const [tab, setTab] = useState<Tab>('model')
   const [side, setSide] = useState(() => localStorage.getItem('nextscenar-tpl-side') !== 'shut')
@@ -63,9 +71,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
   const last = useRef(0)
   const [canUndo, setCanUndo] = useState(false)
   const change = (fn: (t: Template) => Template, step = false) => {
-    const st = useStore.getState()
-    const cur = findTemplate(t.id, st.templates)
-    if (!cur) return
+    const cur = live.current
     const edited = fn(cur)
     if (edited === cur) return
     const next = ensureFilm(edited)
@@ -75,16 +81,41 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
       setCanUndo(true)
     }
     last.current = step ? 0 : Date.now()
-    st.saveTemplate(next)
+    live.current = next
+    setT(next)
   }
-  const undo = () => {
+  const undo = useCallback(() => {
     const prev = past.current.pop()
     if (!prev) return
     ;(document.activeElement as HTMLElement | null)?.blur()
     last.current = 0
     setCanUndo(past.current.length > 0)
-    useStore.getState().saveTemplate(prev)
+    live.current = prev
+    setT(prev)
+  }, [])
+
+  /* ---------- enregistrer ou abandonner ---------- */
+  const changed = useMemo(() => JSON.stringify(t) !== JSON.stringify(start), [t, start])
+  const unsaved = changed || (!!draft && !draft.blank)
+  const leave = useCallback(() => {
+    // un « Annuler » encore affiché n'aurait plus rien à annuler
+    useToasts.setState((s) => ({ list: s.list.filter((x) => x.action?.run !== undo) }))
+    onClose()
+  }, [undo, onClose])
+  const save = () => {
+    if (draft || changed) useStore.getState().saveTemplate({ ...t, label: t.label.trim() || 'Nouveau modèle' })
+    leave()
+    if (draft) toast(<>Modèle « {t.label.trim() || 'Nouveau modèle'} » enregistré</>)
   }
+  const tryLeave = useCallback(() => (unsaved ? setAsking(true) : leave()), [unsaved, leave])
+  // onglet fermé ou rechargé : le navigateur demande confirmation
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+
   const patchBlock = (blockId: string, patch: Partial<TemplateBlock>) =>
     // seul un réglage est une étape à part ; le texte se regroupe
     change((c) => ({ ...c, blocks: c.blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)) }), !('title' in patch || 'content' in patch || 'hint' in patch || 'items' in patch) || 'repeat' in patch)
@@ -118,6 +149,13 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
     // une fois le panneau fermé : l'éditeur de texte peut reprendre la main
     if (then) requestAnimationFrame(() => then(v.id))
     else if (panel?.isNew) toast('Variable créée : tape / dans un texte pour l’insérer')
+  }
+  /** choisi dans la liste des variables */
+  const addFilm = () => {
+    const then = panel?.then
+    setPanel(null)
+    if (then) requestAnimationFrame(() => then(FILM))
+    else switchFilm(true)
   }
   const onRemoveVar = () => {
     const v = panel!.initial
@@ -185,15 +223,15 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
-      if (panel || filmPanel || document.querySelector('.scrim.top, .tv-menu')) return
+      if (panel || filmPanel || asking || document.querySelector('.scrim.top, .tv-menu')) return
       e.preventDefault()
       e.stopPropagation()
       if (adding) setAdding(null)
-      else onClose()
+      else tryLeave()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [adding, panel, filmPanel, onClose])
+  }, [adding, panel, filmPanel, asking, tryLeave])
 
   const n = expand(t, values).length
   const count = `${n} bloc${n > 1 ? 's' : ''}`
@@ -202,7 +240,7 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
 
   return (
     <div className="editor-wrap tpl-editor">
-      <motion.div className="editor-scrim" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+      <motion.div className="editor-scrim" onClick={tryLeave} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
       <motion.div
         className="editor"
         role="dialog"
@@ -221,13 +259,16 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
             </button>
             <div className="grow">
               <input className="title-input" aria-label="Nom du modèle" placeholder="Nom du modèle" value={t.label} onChange={(e) => change((c) => ({ ...c, label: e.target.value }))} />
-              <span className="hint">Modèle de fiche, enregistré au fil de l’eau</span>
+              <span className="hint">{draft ? 'Nouveau modèle, pas encore enregistré' : changed ? 'Modifications pas encore enregistrées' : 'Modèle de fiche'}</span>
             </div>
             <button className="btn ghost icon" title="Annuler la dernière modification" aria-label="Annuler la dernière modification" disabled={!canUndo} onClick={undo}>
               <Undo2 size={17} />
             </button>
-            <button className="btn primary" onClick={onClose}>
-              <Check size={16} /> Terminé
+            <button className={`btn${mobile ? ' ghost icon' : ''}`} title="Fermer sans enregistrer" aria-label="Annuler" onClick={tryLeave}>
+              {mobile ? <X size={18} /> : 'Annuler'}
+            </button>
+            <button className="btn primary" onClick={save}>
+              {!mobile && <Check size={16} />} Enregistrer
             </button>
           </div>
           <div className="tpl-tabs">
@@ -270,11 +311,6 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
                     <button className="btn sm" onClick={() => newVar()}>
                       <Plus size={14} /> Nouvelle variable
                     </button>
-                    {!t.needsMedia && (
-                      <button className="btn sm" title="Demander un film ou une série à la création, et écrire son nom dans les textes" onClick={() => switchFilm(true)}>
-                        <Plus size={14} /> Film de la fiche
-                      </button>
-                    )}
                     <span className="hint">
                       {t.vars.length} sur {MAX_VARS}
                     </span>
@@ -334,7 +370,28 @@ function Editor({ t, onClose }: { t: Template; onClose: () => void }) {
         )}
       </motion.div>
       <AnimatePresence>
-        {panel && <VarPanel key={panel.initial.id} template={t} {...panel} onSave={onSaveVar} onRemove={onRemoveVar} onClose={() => setPanel(null)} />}
+        {panel && <VarPanel key={panel.initial.id} template={t} {...panel} onFilm={t.needsMedia ? undefined : addFilm} onSave={onSaveVar} onRemove={onRemoveVar} onClose={() => setPanel(null)} />}
+        {asking && (
+          <Modal key="ask" width={440} onClose={() => setAsking(false)}>
+            <div className="modal-head">
+              <h2>{draft ? 'Garder ce nouveau modèle ?' : 'Garder tes modifications ?'}</h2>
+            </div>
+            <div className="modal-body">
+              <p style={{ margin: 0 }}>{draft ? 'Il n’est pas encore enregistré : sans ça, il sera perdu.' : 'Sans enregistrer, le modèle reste comme avant.'}</p>
+              <div className="nc-foot tpl-ask">
+                <button className="btn ghost danger" onClick={leave}>
+                  Ne pas garder
+                </button>
+                <button className="btn" onClick={() => setAsking(false)}>
+                  Continuer
+                </button>
+                <button className="btn primary" autoFocus onClick={save}>
+                  Enregistrer
+                </button>
+              </div>
+            </div>
+          </Modal>
+        )}
         {filmPanel && <FilmPanel key="film" template={t} onRemove={() => switchFilm(false)} onClose={() => setFilmPanel(false)} />}
       </AnimatePresence>
     </div>

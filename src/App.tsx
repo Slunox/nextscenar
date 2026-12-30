@@ -46,7 +46,7 @@ function preloadScreens() {
 }
 
 const closeLibrary = () => useLibrary.setState({ open: false })
-const closeTemplate = () => useLibrary.setState({ editing: null })
+const closeTemplate = () => useLibrary.setState({ editing: null, draft: null })
 
 export default function App() {
   const cards = useStore((s) => s.cards)

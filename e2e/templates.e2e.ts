@@ -18,7 +18,8 @@ async function openTop(page: Page) {
 }
 const names = (page: Page) => page.locator('.tb .tb-title').allInnerTexts().then((l) => l.map((t) => t.replace(/\s+/g, ' ').trim()))
 const side = (page: Page) => page.locator('.tpl-side .cp-body > b').allInnerTexts()
-const closeTo = (page: Page) => page.getByRole('button', { name: 'Terminé' }).click()
+const closeTo = (page: Page) => page.locator('.tpl-bar').getByRole('button', { name: 'Enregistrer' }).click()
+const undo = (page: Page) => page.locator('.toast').getByRole('button', { name: 'Annuler', exact: true }).click()
 
 test('éditeur : déplacer, dupliquer, insérer, supprimer un bloc, et annuler', async ({ page }) => {
   await openTop(page)
@@ -67,7 +68,7 @@ test('éditeur : déplacer, dupliquer, insérer, supprimer un bloc, et annuler',
 
   await page.getByRole('button', { name: 'Supprimer le bloc' }).nth(1).click()
   await expect(page.locator('.tb')).toHaveCount(5)
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await undo(page)
   await expect.poll(() => names(page).then((n) => n[1])).toBe('Bande-annonce')
 })
 
@@ -119,7 +120,7 @@ test('variables : « / » insère, crée et insère ; renommer se voit partout ;
   await panel.getByRole('button', { name: 'Supprimer' }).click()
   await expect(page.locator('.tpl-vars .tv-chip')).toHaveCount(3)
   await expect(page.locator('.tb-cap.rep')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await undo(page)
   await expect(page.locator('.tpl-vars .tv-chip')).toHaveCount(4)
   await expect(text.locator('.tv-chip')).toHaveCount(2)
 })
@@ -147,13 +148,16 @@ test('« Film de la fiche » et « Rang » s’ajoutent à n’importe quel mod�
   await page.getByRole('button', { name: 'Retirer du modèle' }).click()
   await expect(title.locator('.tv-chip')).toHaveCount(0)
   await expect(bar.locator('.tv-chip')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await undo(page)
   await expect(title.locator('.tv-chip')).toHaveCount(1)
   await bar.locator('.tv-chip').click()
   await page.getByRole('button', { name: 'Retirer du modèle' }).click()
 
-  // ou par le bouton de la barre
-  await bar.getByRole('button', film).click()
+  // ou par « Nouvelle variable »
+  await bar.getByRole('button', { name: 'Nouvelle variable' }).click()
+  await page.getByRole('radio', film).click()
+  await page.getByRole('button', { name: 'Ajouter la variable' }).click()
+  await expect(page.locator('.vp')).toHaveCount(0)
   await expect(bar.locator('.tv-chip')).toHaveText('Film de la fiche')
 
   // le rang dans un bloc simple : le nombre est créé, le bloc se répète
@@ -203,8 +207,10 @@ test('bibliothèque : créer, dupliquer, masquer, supprimer, revenir à l’orig
   await expect(page.getByRole('button', { name: 'Supprimer le bloc' })).toBeDisabled()
   await page.getByRole('tab', { name: 'Réglages' }).click()
   await page.getByLabel('Description').fill('Deux films, un gagnant')
-  // Échap ferme l'éditeur, pas la bibliothèque derrière
+  await expect(tiles).toHaveCount(7)
+  // Échap demande quoi faire, puis ferme l'éditeur, pas la bibliothèque derrière
   await page.keyboard.press('Escape')
+  await page.locator('.modal', { hasText: 'Garder ce nouveau modèle' }).getByRole('button', { name: 'Enregistrer' }).click()
   await expect(page.locator('.tpl-editor')).toHaveCount(0)
   await expect(tiles.last()).toHaveText('Le duel')
 
@@ -214,7 +220,7 @@ test('bibliothèque : créer, dupliquer, masquer, supprimer, revenir à l’orig
   await expect(tiles.last()).toHaveText('Le duel (copie)')
   await page.locator('.tpl-tile').last().getByTitle('Supprimer le modèle').click()
   await expect(page.locator('.tpl-tile')).toHaveCount(8)
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await undo(page)
   await expect(page.locator('.tpl-tile')).toHaveCount(9)
 
   const news = page.locator('.tpl-tile', { hasText: 'Une annonce, un trailer' })
@@ -235,6 +241,48 @@ test('bibliothèque : créer, dupliquer, masquer, supprimer, revenir à l’orig
   await expect(news).toContainText('Masqué')
 })
 
+test('annuler dans l’éditeur ne change rien, et prévient s’il y a quelque chose à perdre', async ({ page }) => {
+  await seed(page, [card])
+  await openLibrary(page)
+  const tiles = page.locator('.tpl-tile')
+  const editor = page.locator('.tpl-editor')
+  const cancel = page.locator('.tpl-bar').getByRole('button', { name: 'Annuler', exact: true })
+  const ask = page.locator('.modal', { hasText: 'Garder' })
+
+  // page blanche pas touchée : rien à demander
+  await page.getByRole('button', { name: /Partir de zéro/ }).click()
+  await cancel.click()
+  await expect(editor).toHaveCount(0)
+  await expect(tiles).toHaveCount(7)
+
+  // nouveau modèle commencé
+  await page.getByRole('button', { name: /Partir de zéro/ }).click()
+  await page.getByLabel('Nom du modèle').fill('Brouillon')
+  await cancel.click()
+  await ask.getByRole('button', { name: 'Continuer' }).click()
+  await expect(ask).toHaveCount(0)
+  await expect(page.getByLabel('Nom du modèle')).toHaveValue('Brouillon')
+  await cancel.click()
+  await ask.getByRole('button', { name: 'Ne pas garder' }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(tiles).toHaveCount(7)
+
+  // modèle existant : il reste comme avant, et n'est pas marqué « Modifié »
+  const free = tiles.filter({ hasText: 'Une page blanche avec intro' })
+  await free.getByRole('button', { name: /^Modifier/ }).click()
+  await page.getByRole('button', { name: 'Supprimer le bloc' }).first().click()
+  await expect(page.locator('.tb')).toHaveCount(2)
+  await cancel.click()
+  await ask.getByRole('button', { name: 'Ne pas garder' }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(page.locator('.toast', { hasText: 'supprimé' })).toHaveCount(0)
+  await expect(free).toContainText('D’origine')
+  await free.getByRole('button', { name: /^Modifier/ }).click()
+  await expect(page.locator('.tb')).toHaveCount(3)
+  await closeTo(page)
+  await expect(free).toContainText('D’origine')
+})
+
 test('supprimer un modèle d’origine, annuler, puis tout supprimer et remettre', async ({ page }) => {
   await seed(page, [card])
   await openLibrary(page)
@@ -243,7 +291,7 @@ test('supprimer un modèle d’origine, annuler, puis tout supprimer et remettre
   const news = tiles.filter({ hasText: 'Une annonce, un trailer' })
   await news.getByTitle('Supprimer le modèle').click()
   await expect(tiles).toHaveCount(6)
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click()
+  await undo(page)
   await expect(tiles).toHaveCount(7)
   await expect(gone).toHaveCount(0)
 
@@ -319,8 +367,8 @@ test('une fiche devient un modèle, partagé en fichier puis importé ailleurs',
   await page.getByRole('button', { name: 'Créer le modèle' }).click()
   await expect(page.locator('.tb')).toHaveCount(1)
   await expect(page.locator('.tb .prose')).toContainText('Bonjour')
-  await page.keyboard.press('Escape')
-  // Échap ferme le modèle, pas la fiche dessous
+  await closeTo(page)
+  // le modèle se ferme, pas la fiche dessous
   await expect(page.locator('.tpl-editor')).toHaveCount(0)
   await expect(page.locator('.editor')).toHaveCount(1)
   await page.keyboard.press('Escape')

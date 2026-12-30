@@ -5,9 +5,15 @@ import { FREE, findTemplate, listTemplates, removedTemplates, type SavedTemplate
 import type { Card, Template, TemplateLook } from './types'
 
 /** Fenêtres de la bibliothèque : ouvertes depuis la création, la fiche, les réglages ou la palette */
-export const useLibrary = create<{ open: boolean; editing: string | null }>(() => ({ open: false, editing: null }))
+export const useLibrary = create<{ open: boolean; editing: string | null; draft: Draft | null }>(() => ({ open: false, editing: null, draft: null }))
+/** nouveau modèle, pas encore dans la bibliothèque ; `blank` : rien à perdre tant qu'on n'y touche pas */
+export interface Draft {
+  template: Template
+  blank: boolean
+}
 export const openLibrary = () => useLibrary.setState({ open: true })
-export const editTemplate = (id: string) => useLibrary.setState({ editing: id })
+export const editTemplate = (id: string) => useLibrary.setState({ editing: id, draft: null })
+export const editDraft = (draft: Draft) => useLibrary.setState({ editing: draft.template.id, draft })
 
 /** Tous les modèles, dans l'ordre de la bibliothèque */
 export function useTemplates(): Template[] {

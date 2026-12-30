@@ -320,7 +320,7 @@ export function checkVar(v: TemplateVar, t: Template): VarError | undefined {
   const name = v.name.trim()
   if (!name) return { field: 'name', message: 'Donne un nom à la variable.' }
   const key = name.toLocaleLowerCase('fr')
-  if (key === 'rang' || key === 'film de la fiche') return { field: 'name', message: `« ${name} » existe déjà : l’appli le remplit toute seule.` }
+  if (key === 'rang' || key === 'film de la fiche') return { field: 'name', message: `« ${name} » est un nom réservé : l’appli le remplit toute seule.` }
   if (t.vars.some((x) => x.id !== v.id && x.name.toLocaleLowerCase('fr') === key)) return { field: 'name', message: 'Une variable porte déjà ce nom.' }
   if (v.type === 'number') {
     const min = v.min ?? 0

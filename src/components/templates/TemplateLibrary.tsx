@@ -45,7 +45,7 @@ export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
     try {
       const t = readTemplateFile(await f.text())
       addTemplate(t)
-      toast(<>Modèle « {t.label} » importé</>)
+      toast(<>Modèle « {t.label} » importé : enregistre-le pour le garder</>)
     } catch {
       toast('❌ Ce fichier n’est pas un modèle NextScenar')
     }
@@ -128,7 +128,7 @@ export default function TemplateLibrary({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <div className="tpl-starts">
-              <Start Icon={FilePlus} label="Partir de zéro" hint="Une page blanche" onClick={() => addTemplate(blank(templates.length))} />
+              <Start Icon={FilePlus} label="Partir de zéro" hint="Une page blanche" onClick={() => addTemplate(blank(templates.length), true)} />
               {templates.length > 0 && <Start Icon={CopyPlus} label="Depuis un modèle" hint="Copier puis adapter" onClick={() => setPick('template')} />}
               {cards.length > 0 && <Start Icon={FileText} label="Depuis une fiche" hint="Reprendre ses blocs" onClick={() => setPick('card')} />}
               <Start Icon={Upload} label="Importer un fichier" hint="Un modèle reçu" onClick={() => file.current?.click()} />
